@@ -1,0 +1,12 @@
+{
+  "extends": "expo/tsconfig.base",
+  "exclude": [
+    "node_modules",
+    "supabase",
+    "website"
+  ],
+  "compilerOptions": {
+    "strict": true,
+    "allowImportingTsExtensions": true
+  }
+}

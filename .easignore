@@ -1,0 +1,66 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+.env
+.data/
+test-results/
+playwright-report/
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+# Build only the mobile app; omit local media, service tools, and website artifacts.
+/server
+/tests
+/website
+/docs
+/TASKS.md
+
+/supabase/*
+!/supabase/functions
+/supabase/functions/*
+!/supabase/functions/_shared
+/supabase/functions/_shared/*
+!/supabase/functions/_shared/music-profile.ts
+!/supabase/functions/_shared/recommendation-engine.ts
+!/supabase/functions/_shared/catalog.mjs
+!/supabase/functions/_shared/region-preferences.ts
+!/supabase/functions/_shared/repertoire.ts
+/scripts/publish-catalog.mjs
+
+/credentials.json

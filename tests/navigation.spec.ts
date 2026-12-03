@@ -1,0 +1,83 @@
+import { expect, test } from '@playwright/test';
+
+test('search keeps tab state, plays in the mini player, supports drag dismissal, and persists recents', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const search = page.getByRole('textbox', { name: 'Search your music' });
+  await expect(search).toBeVisible();
+  await expect(search).not.toBeFocused();
+  await search.fill('sweater');
+  const result = page.getByRole('button', { name: /Play search result/ }).first();
+  const title = (await result.getAttribute('aria-label'))!.replace('Play search result ', '');
+  await result.click();
+  await expect(page).toHaveURL(/\/search$/);
+  await expect(page.getByTestId('mini-player')).toContainText(title);
+  await expect(search).not.toBeFocused();
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(search).toHaveValue('sweater');
+  }
+  await page.getByRole('button', { name: 'Your Library', exact: true }).click();
+  await page.getByRole('button', { name: 'Show grid', exact: true }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(search).toHaveValue('sweater');
+  await expect(search).not.toBeFocused();
+  await page.getByRole('button', { name: 'Your Library', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Show list', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: 'Open now playing' }).click();
+  const fullPlayer = page.getByTestId('now-playing-screen');
+  await expect(fullPlayer).toBeVisible();
+  await expect(fullPlayer.getByRole('button', { name: 'Pause track', exact: true })).toBeVisible();
+  await expect(page.getByTestId('elapsed-time')).not.toHaveText('0:00');
+  // Drag down from the artwork, like the supplied Spotify recording.
+  await page.mouse.move(190, 200);
+  await page.mouse.down();
+  await page.mouse.move(190, 500, { steps: 16 });
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/search$/);
+  await expect(search).toHaveValue('sweater');
+  await expect(page.getByTestId('mini-player').getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await search.click();
+  await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+  await expect(page.getByRole('button', { name: `Recent ${title}`, exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: `Recent ${title}`, exact: true })).not.toBeVisible();
+  await expect(search).not.toBeFocused();
+  await search.click();
+  await expect(page.getByRole('button', { name: `Recent ${title}`, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: `Remove recent ${title}`, exact: true }).click();
+  await expect(page.getByRole('button', { name: `Recent ${title}`, exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('profile menu works and creators open a playlist ranked by actual likes', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/library');
+  await page.getByRole('button', { name: 'Open profile menu' }).click();
+  await page.getByRole('button', { name: 'View profile', exact: true }).click();
+  await expect(page.getByTestId('profile-menu')).not.toBeVisible();
+  await expect(page.getByTestId('own-profile')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Profile name' }).fill('Matthew Test');
+  await page.getByRole('button', { name: 'Save profile', exact: true }).click();
+  await page.reload();
+  await expect(page.getByText('Matthew Test', { exact: true })).toBeVisible();
+  await page.goto('/library');
+  await page.getByRole('button', { name: 'Show Artists', exact: true }).click();
+  await page.getByRole('button', { name: 'View artist _aaibelll__', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Show Reels', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open playlist', exact: true }).click();
+  await expect(page).toHaveURL(/\/playlist\/_aaibelll__$/);
+  await expect(page.getByRole('button', { name: 'Most liked', exact: true })).toBeVisible();
+  const visibleCounts = await page.locator('[aria-label$="Instagram likes"]').evaluateAll(nodes => nodes.map(n => Number(n.getAttribute('aria-label')!.replace(/[^0-9]/g, ''))));
+  expect(visibleCounts.length).toBeGreaterThan(1);
+  expect(visibleCounts).toEqual([...visibleCounts].sort((a, b) => b - a));
+  expect(visibleCounts[0]).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Your Library', exact: true }).click();
+  await expect(page).toHaveURL(/\/playlist\/_aaibelll__$/);
+  expect(errors).toEqual([]);
+});

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#111111">
+    <meta name="apple-itunes-app" content="app-id={{APP_STORE_ID}}">
+    <meta name="description" content="Discover {{DISPLAY_NAME}} on Coverlane. Explore {{TRACK_COUNT}} songs, find your favorites, and open the playlist in the app.">
+    <meta property="og:type" content="profile">
+    <meta property="og:title" content="{{DISPLAY_NAME}} on Coverlane">
+    <meta property="og:description" content="{{TRACK_COUNT}} tracks. One artist worth keeping on repeat. Listen to {{DISPLAY_NAME}} on Coverlane.">
+    {{SITE_META}}
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" href="/assets/coverlane.png">
+    <link rel="preload" as="image" href="{{HERO_IMAGE}}">
+    <link rel="stylesheet" href="/styles.css">
+    <title>{{DISPLAY_NAME}} · Coverlane</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#profile">Skip to artist profile</a>
+    <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.75" cy="10.75" r="7.25"/><path d="m16 16 5 5"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 4.5v15l12-7.5Z" fill="currentColor" stroke-linejoin="round"/></symbol>
+        <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h2.5c5.5 0 7.5 12 13 12H22m-4-4 4 4-4 4M3 18h2.5c1.7 0 3.1-1.2 4.4-3.1M14.1 9.1C15.4 7.2 16.8 6 18.5 6H22m-4-4 4 4-4 4"/></symbol>
+        <symbol id="i-more" viewBox="0 0 24 24"><circle cx="4" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="20" cy="12" r="1.5" fill="currentColor"/></symbol>
+        <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V3m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0"/></symbol>
+        <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V2m-4 4 4-4 4 4M6 10H4v11h16V10h-2"/></symbol>
+        <symbol id="i-instagram" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" fill="currentColor"/></symbol>
+        <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 6-1.5 1.5a4 4 0 0 1-5.7-5.7L6 6.5a4 4 0 0 1 5.7 0m.6 11a4 4 0 0 0 5.7 0l4.2-4.3a4 4 0 0 0-5.7-5.7L15 9" transform="translate(1 0) scale(.92)"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+        <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.7a5.5 5.5 0 0 0-7.8 0L12 5.8l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.5a5.5 5.5 0 0 0 0-7.8Z"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></symbol>
+        <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.1 12.3c0-2 1.6-3 1.7-3.1-1-1.5-2.6-1.7-3.2-1.7-1.4-.2-2.8.8-3.5.8-.7 0-1.8-.8-3-.8-1.5 0-2.9.9-3.7 2.2-1.6 2.7-.4 6.8 1.1 9 .8 1.1 1.6 2.3 2.8 2.2 1.1 0 1.6-.7 3-.7s1.9.7 3.1.7 2-1.1 2.7-2.2c.8-1.2 1.2-2.3 1.2-2.4-.1 0-2.2-.8-2.2-4ZM14.8 6c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.8 1.4-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.5 2.8-1.3Z"/></symbol>
+      </defs>
+    </svg>
+
+    <main class="profile-page" id="profile">
+      <header class="artist-cover">
+        <img class="cover-image" src="{{HERO_IMAGE}}" width="600" height="600" alt="{{DISPLAY_NAME}} creator banner" fetchpriority="high">
+        <div class="cover-shade"></div>
+        <div class="cover-toolbar">
+          <a class="wordmark" href="/" aria-label="Coverlane home"><img src="/assets/coverlane.png" width="28" height="28" alt=""><span>Coverlane</span></a>
+          <span class="cover-caption">AN ARTIST WORTH REPEATING</span>
+          <button class="round-button cover-search" id="open-search" aria-label="Search this artist’s tracks" aria-controls="track-search" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
+        </div>
+      </header>
+
+      <div class="profile-layout">
+        <section class="artist-info" aria-labelledby="artist-name">
+          <div class="identity-top"><img class="artist-avatar" src="{{AVATAR}}" alt="{{DISPLAY_NAME}}" width="112" height="112"><button class="follow-button" id="follow" aria-pressed="false">Follow</button></div>
+          <h1 id="artist-name">{{DISPLAY_NAME}}</h1>
+          <a class="artist-handle" href="{{INSTAGRAM_URL}}" target="_blank" rel="noopener noreferrer">@{{USERNAME}}</a>
+          <p class="artist-bio">{{BIO_HTML}}</p>
+          <dl class="artist-stats">
+            <div><dt>Tracks</dt><dd>{{TRACK_COUNT}}</dd></div>
+            <div><dt>IG followers</dt><dd>{{FOLLOWERS}}</dd></div>
+            <div><dt>Monthly listeners</dt><dd>{{LISTENERS}}</dd></div>
+          </dl>
+          <div class="profile-actions">
+            <a class="primary-button" href="{{APP_STORE_URL}}" id="open-playlist"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Open playlist</a>
+            <button class="round-button shuffle-button" id="shuffle" aria-label="Shuffle tracks" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
+            <button class="round-button" id="profile-options" aria-label="Profile options" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+          </div>
+          <p class="desktop-profile-note">A little discovery.<br>A lot of repeat listening.</p>
+        </section>
+
+        <section class="artist-content" aria-label="Explore {{DISPLAY_NAME}}">
+          <div class="profile-tabs" role="tablist" aria-label="Artist sections">
+            <button id="tab-music" role="tab" aria-selected="true" aria-controls="panel-music" tabindex="0">Music</button>
+            <button id="tab-playlists" role="tab" aria-selected="false" aria-controls="panel-playlists" tabindex="-1">Playlists</button>
+            <button id="tab-about" role="tab" aria-selected="false" aria-controls="panel-about" tabindex="-1">About</button>
+          </div>
+
+          <section id="panel-music" role="tabpanel" aria-labelledby="tab-music" tabindex="0">
+            <div class="music-heading"><h2 id="music-title">Popular</h2><span class="catalog-caption" id="catalog-caption">A good place to start</span></div>
+            <div class="track-search" id="track-search" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="search-input" aria-label="Search {{DISPLAY_NAME}}’s tracks" placeholder="Find a track" autocomplete="off"><button class="plain-icon" id="close-search" aria-label="Close search"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+            </div>
+            <p class="sr-only" id="search-status" role="status"></p>
+            <ol class="track-list" id="track-list">{{TRACKS}}</ol>
+            <div class="empty-state" id="empty-state" hidden><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><h3>No tracks found</h3><p>Try a different title or artist.</p><button class="text-button" id="clear-search">Clear search</button></div>
+            <button class="see-all" id="see-all">See all {{TRACK_COUNT}} tracks</button>
+          </section>
+
+          <section id="panel-playlists" role="tabpanel" aria-labelledby="tab-playlists" tabindex="0" hidden>
+            <div class="music-heading"><h2>Artist playlist</h2><span class="catalog-caption">All the good stuff, together</span></div>
+            {{CREATOR_PLAYLISTS}}
+          </section>
+
+          <section id="panel-about" role="tabpanel" aria-labelledby="tab-about" tabindex="0" hidden>
+            <div class="music-heading"><h2>About the artist</h2></div>
+            <div class="about-card"><img src="{{AVATAR}}" alt="" width="72" height="72" loading="lazy"><div><h3>{{DISPLAY_NAME}}</h3><p>{{BIO_TAGLINE}}</p></div></div>
+            <p class="about-bio">{{BIO_HTML}}</p>
+            <a class="secondary-button about-link" href="{{INSTAGRAM_URL}}" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-instagram"/></svg>View on Instagram</a>
+            <a class="secondary-button about-link" href="{{ARTIST_URL}}" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>Artist’s website</a>
+            <p class="stats-note">Profile details and songs update with this creator’s Coverlane catalog.</p>
+          </section>
+
+          <aside class="listen-card"><div class="listen-card-symbol"><img src="/assets/coverlane.png" width="44" height="44" alt=""></div><h2>Found your next repeat?</h2><p>Take {{DISPLAY_NAME}}’s playlist with you on Coverlane.</p><a class="store-badge" href="{{APP_STORE_URL}}" aria-label="Download Coverlane on the App Store"><svg class="icon apple-icon" aria-hidden="true"><use href="#i-apple"/></svg><span><small>Download on the</small><strong>App Store</strong></span></a></aside>
+        </section>
+      </div>
+      <footer class="site-footer"><div><img src="/assets/coverlane.png" alt="" width="22" height="22"><strong>Coverlane</strong></div><span>Good music finds a way.</span><button class="text-button" id="footer-share"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>Share profile</button>{{LEGAL_LINKS}}</footer>
+    </main>
+
+    <dialog class="action-dialog" id="action-dialog" aria-labelledby="dialog-title"><div class="dialog-handle"></div><button class="round-button dialog-close" id="close-dialog" aria-label="Close dialog"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button><div id="dialog-content"></div></dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <noscript><p class="noscript-note">Download links and the artist’s popular tracks are available here. Turn on JavaScript to search, follow, and explore all tracks.</p></noscript>
+    <script id="profile-data" type="application/json">{{PROFILE_DATA}}</script>
+    <script id="site-config" type="application/json">{{CONFIG_DATA}}</script>
+    <script src="/focus.js" defer></script>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "coverlane-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "playwright test --config playwright.config.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "fflate": "0.8.2",
+    "posthog-js": "^1.456.7",
+    "posthog-node": "~6.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "0.28.2",
+    "typescript": "~6.0.3"
+  }
+}

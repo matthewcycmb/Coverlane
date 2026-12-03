@@ -1,0 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+const mode=process.argv[2] || 'test';
+if(!['test','deploy','test-deployed'].includes(mode)) throw Error('Use test, deploy or test-deployed');
+const version='20261203050000';
+const migration=mode==='test-deployed'?'':readFileSync(`supabase/migrations/${version}_personalized_recommendations.sql`,'utf8');
+const verification=readFileSync('tests/personalized-recommendations.sql','utf8');
+const input=`BEGIN; SET LOCAL statement_timeout='60s';\n${migration}\n${mode==='deploy'?`INSERT INTO supabase_migrations.schema_migrations(version) VALUES('${version}'); COMMIT;`:verification+'\nROLLBACK;'}`;
+const r=spawnSync('psql',[readFileSync('supabase/.temp/pooler-url','utf8').trim(),'-X','-q','-v','ON_ERROR_STOP=1'],{env:{...process.env,PGPASSWORD:readFileSync('.data/private/songify-supabase-database-password','utf8').trim(),PGSSLMODE:'require',PGCONNECT_TIMEOUT:'10'},input,encoding:'utf8',timeout:120000});
+console.log(r.stdout); console.error(r.stderr);if(r.error)console.error(r.error.message);process.exitCode=r.status || (r.error?1:0);

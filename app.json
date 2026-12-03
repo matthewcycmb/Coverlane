@@ -1,0 +1,117 @@
+{
+  "expo": {
+    "name": "Coverlane",
+    "slug": "songify",
+    "scheme": [
+      "coverlane",
+      "songify"
+    ],
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#111111",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.songify.prototype",
+      "appleTeamId": "JBTFJ7JD4R",
+      "infoPlist": {
+        "NSPhotoLibraryAddUsageDescription": "Save the Coverlane song cards you choose to share to your photos.",
+        "NSLocalNetworkUsageDescription": "Coverlane connects to your Mac to import and play your playlists.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true,
+          "NSAllowsArbitraryLoads": true
+        }
+      },
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "buildNumber": "22",
+      "usesAppleSignIn": true
+    },
+    "android": {
+      "package": "com.songify.prototype",
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/icon.png"
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true
+        }
+      ],
+      "expo-router",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "expo-font",
+      "expo-asset",
+      "expo-sqlite",
+      "expo-system-ui",
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a profile photo or banner for your Coverlane profile.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      "./plugins/withSilentVideoCovers",
+      "expo-secure-store",
+      "expo-image",
+      "./plugins/withMusicNowPlayingSession",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#111111",
+          "dark": {
+            "backgroundColor": "#111111"
+          }
+        }
+      ],
+      "./plugins/withResponsiveAudioQueue",
+      "expo-web-browser",
+      "expo-apple-authentication",
+      "expo-notifications",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": false
+        }
+      ],
+      [
+        "react-native-share",
+        {
+          "ios": [
+            "instagram-stories",
+            "instagram",
+            "whatsapp",
+            "sms"
+          ],
+          "android": [
+            "com.instagram.android",
+            "com.whatsapp"
+          ]
+        }
+      ]
+    ],
+    "owner": "matthewasherelols-team",
+    "extra": {
+      "eas": {
+        "projectId": "ab06d0a6-db43-4781-9d05-8381c6a93606"
+      },
+      "instagramAppId": "1842997200311623"
+    }
+  }
+}

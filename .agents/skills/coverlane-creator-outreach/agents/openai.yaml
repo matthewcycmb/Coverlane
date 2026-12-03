@@ -1,0 +1,4 @@
+interface:
+  display_name: "Coverlane Creator Outreach"
+  short_description: "Import artists and prepare verified Gmail drafts"
+  default_prompt: "Use $coverlane-creator-outreach to import this Instagram artist, verify the profile, and save my outreach email as a Gmail draft."

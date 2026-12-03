@@ -1,0 +1,29 @@
+build:
+  name: Compile iPhone release for local device signing
+  steps:
+    - eas/checkout
+    - eas/install_node_modules
+    - eas/resolve_build_config
+    - eas/prebuild
+    - run:
+        name: Verify native playback patches after dependency installation
+        command: node scripts/apply-native-patches.cjs
+    - run:
+        name: Install iOS dependencies
+        working_directory: ios
+        command: pod install
+    - run:
+        name: Compile physical-device release without exporting signing keys
+        command: |
+          set -euo pipefail
+          xcodebuild -workspace ios/Coverlane.xcworkspace -scheme Coverlane -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/Coverlane.xcarchive archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+          python3 -c 'from pathlib import Path; assert b"songifyNativeQueueVersion" in Path("build/Coverlane.xcarchive/Products/Applications/Coverlane.app/Coverlane").read_bytes(), "Native queue patch missing from compiled app"'
+          mkdir -p build/package/Payload
+          cp -R build/Coverlane.xcarchive/Products/Applications/Coverlane.app build/package/Payload/
+          cd build/package
+          zip -qry ../Coverlane-unsigned.ipa Payload
+    - eas/upload_artifact:
+        name: Upload release for signing on the paired Mac
+        inputs:
+          type: application-archive
+          path: build/Coverlane-unsigned.ipa

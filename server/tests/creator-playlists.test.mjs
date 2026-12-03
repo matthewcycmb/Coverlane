@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Store } from '../store.mjs';
+import { Accounts } from '../accounts.mjs';
+import { createApp } from '../app.mjs';
+import { Importer } from '../importer.mjs';
+
+test('owner profile and playlist lifecycle stays isolated and deleted songs survive a subsequent import', async t => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'songify-owner-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = new Store(dir), accounts = new Accounts(dir);
+  for (const username of ['alice', 'bob']) {
+    const p = store.ensurePlaylist(username);
+    p.tracks = ['one', 'two', 'low'].map(id => ({ id: `${username}-${id}`, title: id, duration:30, audio: `${username}-${id}.m4a`, likeCount: id === 'low' ? 999 : 1000, publication: { status: 'published' } }));
+    for (const track of p.tracks) writeFileSync(path.join(store.mediaDirectory, track.audio), 'audio');
+  }
+  const owner = accounts.claim(accounts.invite('alice').code).token;
+  const bob = accounts.claim(accounts.invite('bob').code).token;
+  const server = createApp(store, {}, 'listener', { accounts, adminToken: 'developer' }).listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve)); t.after(() => server.close());
+  const call = (route, body, session = owner) => fetch(`http://127.0.0.1:${server.address().port}${route}`, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer listener', 'Content-Type': 'application/json', ...(session ? { 'X-Creator-Session': session } : {}) }, body: body && JSON.stringify(body) });
+  const playlist = { name: 'Acoustic', trackIds: ['alice-two', 'alice-one'] };
+  assert.equal((await call('/api/creator/playlists', playlist, null)).status, 401);
+  assert.equal((await call('/api/creator/playlists', playlist, bob)).status, 400);
+  assert.equal((await call('/api/creator/playlists', { ...playlist, trackIds: ['alice-low'] })).status, 400);
+  let response = await call('/api/creator/playlists', { ...playlist, username: 'bob' });
+  assert.equal(response.status, 200);
+  const id = (await response.json()).creatorPlaylists[0].id;
+  assert.deepEqual(store.playlist('bob').creatorPlaylists, undefined);
+  assert.equal((await call('/api/creator/playlists', { id, ...playlist }, bob)).status, 404);
+  assert.equal((await call('/api/creator/playlists', { id, name: 'Evening', trackIds: ['alice-one', 'alice-two'] })).status, 200);
+  assert.deepEqual(store.publicPlaylist('alice').creatorPlaylists[0].trackIds, ['alice-one', 'alice-two']);
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6l8AAAAASUVORK5CYII=';
+  const avatar = await (await call('/api/creator/photo', { base64: png })).json();
+  const banner = await (await call('/api/creator/photo', { base64: png })).json();
+  assert.match(avatar.file, /^owner-alice-/);
+  assert.equal((await call('/api/creator/profile', { name: 'Alice', biography: 'Original songs', playlistName: 'My catalog', avatar: avatar.file, banner: banner.file })).status, 200);
+  assert.equal((await call('/api/creator/profile', { name: 'Bob', biography: '', avatar: avatar.file }, bob)).status, 400);
+  assert.equal(store.publicPlaylist('alice').playlistName, 'My catalog');
+  assert.equal(store.publicPlaylist('alice').avatar, avatar.file);
+  assert.equal(store.publicPlaylist('alice').banner, banner.file);
+  assert.equal((await call('/api/creator/tracks', { trackId: 'bob-one', status: 'deleted' })).status, 404);
+  assert.equal((await call('/api/creator/tracks', { trackId: 'alice-one', status: 'deleted' })).status, 200);
+  assert.equal((await call('/api/creator/tracks', { trackId: 'alice-one', status: 'published' })).status, 409);
+  assert.deepEqual(store.publicPlaylist('alice').creatorPlaylists[0].trackIds, ['alice-two']);
+  assert.equal((await call('/media/alice-one.m4a', undefined, null)).status, 404);
+  const importer = new Importer(store, { availableBytes: () => 2 * 1024 ** 3, browserFactory: () => ({ discover: async () => ({ name: 'Instagram Alice', codes: ['alice-one'], likeCounts: { 'alice-one': 20000 }, complete: true }), media: () => { throw new Error('Deleted song must not download again'); }, close: async () => {} }), extract: () => { throw new Error('Deleted song must not extract again'); } });
+  const job = importer.start('alice'); await importer.completion;
+  assert.equal(job.skipped, 1); assert.equal(job.failed.length, 0);
+  assert.equal(store.publicPlaylist('alice').name, 'Alice');
+  assert.equal(store.playlist('alice').tracks[0].publication.status, 'deleted');
+  assert.equal((await call('/api/creator/playlists', { id, remove: true })).status, 200);
+  assert.deepEqual(new Store(dir).playlist('alice').creatorPlaylists, []);
+});

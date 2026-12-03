@@ -1,0 +1,27 @@
+name: SongifyChecks
+options:
+  bundleIdPrefix: com.songify.checks
+  deploymentTarget:
+    iOS: '18.0'
+settings:
+  base:
+    CODE_SIGNING_ALLOWED: NO
+    SWIFT_VERSION: '5.0'
+targets:
+  SongifyChecks:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - PlaybackChecks.swift
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.songify.checks.ui
+schemes:
+  SongifyChecks:
+    build:
+      targets:
+        SongifyChecks: all
+    test:
+      targets:
+        - SongifyChecks

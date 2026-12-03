@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#90B8F0">
+    <meta name="apple-itunes-app" content="app-id={{APP_STORE_ID}}">
+    <meta name="description" content="Your favorite creators. On repeat. Discover Coverlane and explore {{DISPLAY_NAME}}’s {{TRACK_COUNT}}-track creator playlist.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Coverlane · Your creators. On repeat.">
+    <meta property="og:description" content="The music you found on Instagram, in a playlist you’ll keep coming back to.">
+    {{SITE_META}}
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" href="/assets/coverlane.png">
+    <link rel="preload" as="font" href="/assets/fonts/figtree-latin-variable.woff2" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/landing.css">
+    <title>Coverlane · Your creators. On repeat.</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+      <symbol id="l-menu" viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"/></symbol>
+      <symbol id="l-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="l-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="l-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="l-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="l-music" viewBox="0 0 24 24"><path d="M9 17V5l12-3v12M9 9l12-3"/><ellipse cx="5.5" cy="18" rx="3.5" ry="2.5"/><ellipse cx="17.5" cy="15" rx="3.5" ry="2.5"/></symbol>
+      <symbol id="l-heart" viewBox="0 0 24 24"><path d="M20.8 4.7a5.5 5.5 0 0 0-7.8 0L12 5.8l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.5a5.5 5.5 0 0 0 0-7.8Z"/></symbol>
+      <symbol id="l-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="l-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    </defs></svg>
+
+    <header class="landing-header">
+      <nav class="nav-pill" aria-label="Main navigation">
+        <a class="brand" href="/" aria-label="Coverlane home"><img src="/assets/coverlane.png" width="36" height="36" alt="">Coverlane</a>
+        <div class="desktop-nav"><a href="#features">Features</a><a href="#playlists">Playlists</a><a href="#listening">Listen</a><a href="#artist">Featured artist</a><a href="#faq">FAQs</a></div>
+        <a class="nav-download" href="{{APP_STORE_URL}}">Get Coverlane</a>
+        <button class="menu-button" id="menu-open" aria-label="Open menu" aria-controls="menu-dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#l-menu"/></svg></button>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="sky-hero" aria-labelledby="hero-title">
+        <img class="cloud hero-cloud-one" src="/assets/landing/cloud-big.webp" width="1020" height="392" alt="">
+        <img class="cloud hero-cloud-two" src="/assets/landing/cloud-wisp.webp" width="338" height="138" alt="">
+        <img class="cloud hero-cloud-three" src="/assets/landing/cloud-tuft.webp" width="280" height="148" alt="">
+        <img class="cloud hero-cloud-four" src="/assets/landing/cloud-small.webp" width="186" height="93" alt="">
+        <div class="hero-copy wrap">
+          <p class="eyebrow">YOUR FAVORITE CREATORS. ON REPEAT.</p>
+          <h1 id="hero-title">Coverlane: Music Only</h1>
+          <p class="hero-subtitle">The music you found on Instagram,<br>in a playlist you’ll keep coming back to.</p>
+          <div class="download-badges">{{DOWNLOAD_BADGES}}</div>
+          <a class="hero-proof" href="{{PROFILE_PATH}}"><span><strong>{{TRACK_COUNT}} tracks</strong><span class="proof-dot"> · </span>one creator playlist</span><span>Discover <strong>{{DISPLAY_NAME}}</strong></span></a>
+        </div>
+        <a class="hero-device phone" href="{{PROFILE_PATH}}" aria-label="Explore {{DISPLAY_NAME}}’s Coverlane profile"><div class="phone-screen"><img src="/assets/landing/coverlane-profile.png" width="390" height="844" alt="{{DISPLAY_NAME}}’s artist profile and popular songs on Coverlane" fetchpriority="high"></div><span class="phone-island" aria-hidden="true"></span></a>
+        <div class="cloud-bank" aria-hidden="true"><img src="/assets/landing/cloud-bank.webp" width="939" height="458" alt=""><img src="/assets/landing/cloud-left.webp" width="728" height="344" alt=""></div>
+      </section>
+
+      <section class="feature-intro section" id="features" aria-labelledby="features-title">
+        <img class="cloud intro-cloud-one" src="/assets/landing/cloud-left.webp" width="728" height="344" alt="" loading="lazy">
+        <img class="cloud intro-cloud-two" src="/assets/landing/cloud-wisp.webp" width="338" height="138" alt="" loading="lazy">
+        <span class="repeat-word" aria-hidden="true">repeat.</span>
+        <div class="wrap intro-content">
+          <p class="eyebrow">A NEW HOME FOR YOUR FAVORITE SOUNDS</p>
+          <h2 id="features-title">Keep the music.<br>Find your repeat.</h2>
+          <ul class="feature-pills"><li>Creator playlists</li><li>Guitar covers</li><li>Saved favorites</li><li>Shuffle &amp; repeat</li><li>Artist profiles</li><li>Original Reels</li></ul>
+          <p class="intro-note">That cover you couldn’t stop listening to?<br>Give it a place in your everyday rotation.</p>
+          <div class="download-badges">{{DOWNLOAD_BADGES}}</div>
+        </div>
+      </section>
+
+      <div class="features-section">
+        <section class="feature-row wrap" id="playlists" aria-labelledby="playlist-title">
+          <div class="feature-media sky-panel"><img class="cloud panel-cloud" src="/assets/landing/cloud-big.webp" width="1020" height="392" alt="" loading="lazy"><div class="playlist-demo"><div class="notification"><img src="/assets/coverlane.png" width="38" height="38" alt=""><div><strong>Coverlane</strong><span>Your next repeat is right here.</span></div><small>now</small></div><div class="app-card"><div class="card-heading"><svg class="icon" aria-hidden="true"><use href="#l-music"/></svg>Creator playlist<span>{{TRACK_COUNT}} tracks</span></div><h3>All the tracks.<br>One place.</h3><div class="demo-track-list">{{DEMO_TRACKS}}</div><a class="card-link" href="{{PROFILE_PATH}}">Explore {{DISPLAY_NAME}}’s playlist <svg class="icon" aria-hidden="true"><use href="#l-next"/></svg></a></div></div></div>
+          <div class="feature-copy"><p class="eyebrow">YOUR CREATOR PLAYLISTS</p><h2 id="playlist-title">Found a great artist?<br>Keep listening.</h2><p>Turn a quick discovery into a whole playlist. Find an artist’s tracks together, ready for the next listen.</p><ul class="check-list"><li>Browse every track in one place</li><li>Search by song or artist</li><li>Shuffle into something new</li></ul></div>
+        </section>
+        <section class="feature-row feature-flip wrap" id="listening" aria-labelledby="listening-title">
+          <div class="feature-media player-panel sky-panel"><img class="cloud panel-cloud" src="/assets/landing/cloud-wisp.webp" width="338" height="138" alt="" loading="lazy"><div class="phone feature-phone"><div class="phone-screen"><img src="/assets/landing/coverlane-player.png" width="390" height="844" alt="Coverlane’s music player with playback, shuffle, and repeat controls" loading="lazy"></div><span class="phone-island" aria-hidden="true"></span></div></div>
+          <div class="feature-copy"><p class="eyebrow">LISTEN YOUR WAY</p><h2 id="listening-title">Press play.<br>Make it a repeat.</h2><p>Give your favorite covers the listening experience they deserve. Coverlane keeps the music front and center.</p><ul class="check-list"><li>A dedicated player in the app</li><li>Playback, shuffle, and repeat controls</li><li>The original Reel, always a tap away</li></ul></div>
+        </section>
+        <section class="feature-row wrap" id="favorites" aria-labelledby="favorites-title">
+          <div class="feature-media sky-panel"><img class="cloud panel-cloud" src="/assets/landing/cloud-left.webp" width="728" height="344" alt="" loading="lazy"><div class="app-card favorites-card"><div class="card-heading"><svg class="icon" aria-hidden="true"><use href="#l-heart"/></svg>On your rotation<span>Your favorites</span></div><div class="favorites-art">{{PLAYLIST_ART}}</div><h3>A little discovery.<br>A lot of repeat.</h3><p>The ones you’ll come back for.</p></div></div>
+          <div class="feature-copy"><p class="eyebrow">KEEP THE GOOD ONES CLOSE</p><h2 id="favorites-title">Your music.<br>Your collection.</h2><p>Make room for the tracks that stay with you. Build playlists around your mood and keep your favorite artists close.</p><ul class="check-list"><li>Playlists for every kind of day</li><li>Your favorite tracks, together</li><li>More reasons to hit repeat</li></ul></div>
+        </section>
+        <section class="feature-row feature-flip wrap" id="discovery" aria-labelledby="discovery-title">
+          <div class="feature-media sky-panel"><img class="cloud panel-cloud" src="/assets/landing/cloud-big.webp" width="1020" height="392" alt="" loading="lazy"><a class="app-card creator-card" href="{{PROFILE_PATH}}"><div class="card-heading">Meet the artist<span>On Coverlane</span></div><img class="creator-avatar" src="{{AVATAR}}" width="88" height="88" alt="{{DISPLAY_NAME}}" loading="lazy"><h3>{{DISPLAY_NAME}}</h3><p>{{BIO_TAGLINE}}</p><div class="creator-stats"><span><strong>{{TRACK_COUNT}}</strong>Tracks</span><span><strong>{{FOLLOWERS}}</strong>IG followers</span></div><span class="blue-button">Explore profile</span></a></div>
+          <div class="feature-copy"><p class="eyebrow">GET TO KNOW THE CREATOR</p><h2 id="discovery-title">More than a song.<br>A new favorite artist.</h2><p>There’s a creator behind every great cover. Explore their profile, find their most popular tracks, and share the discovery.</p><ul class="check-list"><li>Real artist profiles and artwork</li><li>Popular tracks to get you started</li><li>Links straight to the original creator</li></ul></div>
+        </section>
+      </div>
+
+      <section class="artist-spotlight section" id="artist" aria-labelledby="spotlight-title">
+        <div class="wrap spotlight-grid"><div class="spotlight-heading"><p class="eyebrow">MEET YOUR NEXT REPEAT</p><h2 id="spotlight-title">{{DISPLAY_NAME}}</h2><div class="spotlight-stat"><strong>{{TRACK_COUNT}}</strong><span>tracks to explore</span></div><p>Music you’ll want to hear again. Start with a few of the most-loved tracks.</p><a class="text-link" href="{{PROFILE_PATH}}">Explore the artist <svg class="icon" aria-hidden="true"><use href="#l-next"/></svg></a></div><div class="carousel-wrap"><div class="track-carousel" id="track-carousel" tabindex="0" aria-label="{{DISPLAY_NAME}}’s popular tracks"><div class="carousel-track">{{SPOTLIGHT_TRACKS}}</div></div><div class="carousel-controls"><button id="previous-track" aria-label="Previous tracks" disabled><svg class="icon" aria-hidden="true"><use href="#l-back"/></svg></button><button id="next-track" aria-label="Next tracks"><svg class="icon" aria-hidden="true"><use href="#l-next"/></svg></button></div></div></div>
+      </section>
+
+      <section class="faq-section section" id="faq" aria-labelledby="faq-title"><div class="wrap faq-grid"><div><p class="eyebrow">LET’S CLEAR THINGS UP</p><h2 id="faq-title">Good questions.</h2></div><div class="faq-list">
+        <details><summary>What is Coverlane?<svg class="icon" aria-hidden="true"><use href="#l-down"/></svg></summary><p>Coverlane brings music from Instagram creators into an experience built for listening. Discover artists, explore their tracks, and keep your favorites in your rotation.</p></details>
+        <details><summary>What can I explore here?<svg class="icon" aria-hidden="true"><use href="#l-down"/></svg></summary><p>Meet our featured artist, {{DISPLAY_NAME}}, and browse all {{TRACK_COUNT}} tracks. You can search the collection, shuffle the list, save favorites in this browser, and share a track. <a href="{{PROFILE_PATH}}">Explore {{DISPLAY_NAME}}’s profile.</a></p></details>
+        <details><summary>Can I play the music on this website?<svg class="icon" aria-hidden="true"><use href="#l-down"/></svg></summary><p>Browse and discover here, then open Coverlane for the listening experience. Each track also has a link to its original Reel on Instagram.</p></details>
+        <details><summary>Can I make my own playlists?<svg class="icon" aria-hidden="true"><use href="#l-down"/></svg></summary><p>Yes. In the Coverlane app, you can collect tracks into playlists and return to the music you love.</p></details>
+        <details><summary>Where are my saved tracks stored?<svg class="icon" aria-hidden="true"><use href="#l-down"/></svg></summary><p>On this website, follows and saved tracks stay in your current browser. They don’t sync to a Coverlane or Instagram account.</p></details>
+        <details><summary>How can I support the original creator?<svg class="icon" aria-hidden="true"><use href="#l-down"/></svg></summary><p>Visit the artist’s profile for links to their Instagram and YouTube. Every track’s menu also links to the original Reel, so you can watch and support the creator directly.</p></details>
+      </div></div></section>
+
+      <section class="section wrap" id="creators"><p class="eyebrow">ON COVERLANE</p><h2>Find your creators</h2><div class="creator-directory">{{CREATOR_DIRECTORY}}</div></section>
+      <section class="finale section" aria-labelledby="finale-title"><div class="finale-content wrap"><img class="finale-icon" src="/assets/coverlane.png" width="88" height="88" alt=""><h2 id="finale-title">Your creators.<br>On repeat.</h2><p>Make a little more room for the music.</p><div class="download-badges">{{DOWNLOAD_BADGES}}</div><a class="finale-profile" href="{{PROFILE_PATH}}">Explore {{DISPLAY_NAME}}’s {{TRACK_COUNT}}-track playlist <svg class="icon" aria-hidden="true"><use href="#l-next"/></svg></a></div><div class="cloud-bank" aria-hidden="true"><img src="/assets/landing/cloud-bank.webp" width="939" height="458" alt="" loading="lazy"><img src="/assets/landing/cloud-left.webp" width="728" height="344" alt="" loading="lazy"></div></section>
+    </main>
+
+    <footer class="landing-footer"><div class="wrap footer-grid"><div><a class="brand" href="/" aria-label="Coverlane home"><img src="/assets/coverlane.png" width="36" height="36" alt="">Coverlane</a><p>Your favorite creators. On repeat.</p><div class="download-badges footer-badges">{{DOWNLOAD_BADGES}}</div></div><div class="footer-column"><strong>Coverlane</strong><a href="#features">Features</a><a href="#listening">The player</a><a href="#faq">FAQs</a></div><div class="footer-column"><strong>Explore</strong><a href="{{PROFILE_PATH}}">{{DISPLAY_NAME}}’s profile</a><a href="{{INSTAGRAM_URL}}" target="_blank" rel="noopener noreferrer">Artist’s Instagram</a><a href="{{ARTIST_URL}}" target="_blank" rel="noopener noreferrer">Artist’s website</a></div></div><div class="wrap footer-base"><span>© 2026 Coverlane</span><span>The music you found. The music you keep.</span>{{LEGAL_LINKS}}</div></footer>
+
+    <dialog class="menu-dialog" id="menu-dialog" aria-labelledby="menu-title"><div class="menu-top"><span class="brand" id="menu-title"><img src="/assets/coverlane.png" width="36" height="36" alt="">Coverlane</span><button class="menu-button" id="menu-close" aria-label="Close menu"><svg class="icon" aria-hidden="true"><use href="#l-close"/></svg></button></div><nav class="menu-links" aria-label="Mobile navigation"><a href="#features">Features</a><a href="#playlists">Playlists</a><a href="#listening">Listen</a><a href="#artist">Featured artist</a><a href="#faq">FAQs</a><a href="{{PROFILE_PATH}}">Explore {{DISPLAY_NAME}}’s profile</a></nav><div class="download-badges">{{DOWNLOAD_BADGES}}</div></dialog>
+    <script id="landing-config" type="application/json">{{LANDING_CONFIG}}</script>
+    <script src="/focus.js" defer></script>
+    <script src="/landing.js" defer></script>
+  </body>
+</html>

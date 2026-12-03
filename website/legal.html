@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#111111">
+    <meta name="description" content="{{LEGAL_DESCRIPTION}}">
+    <meta name="robots" content="{{LEGAL_ROBOTS}}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Coverlane">
+    <meta property="og:image" content="https://coverlane.app/assets/coverlane.png">
+    <meta property="og:image:alt" content="Coverlane C logo">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="{{LEGAL_TITLE}} · Coverlane">
+    <meta name="twitter:description" content="{{LEGAL_DESCRIPTION}}">
+    <meta name="twitter:image" content="https://coverlane.app/assets/coverlane.png">
+    <meta name="twitter:image:alt" content="Coverlane C logo">
+    <meta property="og:title" content="{{LEGAL_TITLE}} · Coverlane">
+    <meta property="og:description" content="{{LEGAL_DESCRIPTION}}">
+    {{SITE_META}}
+    <link rel="icon" type="image/png" sizes="120x120" href="/assets/coverlane-mark.png">
+    <link rel="preload" href="/assets/fonts/figtree-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/legal.css">
+    <title>{{LEGAL_TITLE}} · Coverlane</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#policy">Skip to policy</a>
+    <header class="legal-header shell"><a class="brand" href="/" aria-label="Coverlane home"><img src="/assets/coverlane-mark.png" alt="" width="36" height="36">Coverlane</a><a class="home-link" href="/">Back to Coverlane <span aria-hidden="true">↗</span></a></header>
+    <main class="shell" id="policy">
+      <nav class="policy-nav" aria-label="Legal documents">{{LEGAL_NAV}}</nav>
+      <div class="legal-heading"><p class="eyebrow">COVERLANE / LEGAL</p><h1>{{LEGAL_TITLE}}</h1><p class="legal-intro">{{LEGAL_DESCRIPTION}}</p><p class="effective-date">Effective <time datetime="{{LEGAL_DATE}}">{{LEGAL_DATE_LABEL}}</time></p></div>
+      <div class="legal-layout"><aside class="contents"><p>On this page</p><nav aria-label="On this page">{{LEGAL_TOC}}</nav><a class="contact-card" href="{{CONTACT_MAILTO}}"><span>Have a question?</span><strong>Contact Coverlane <span aria-hidden="true">↗</span></strong></a></aside><article class="legal-article">{{LEGAL_CONTENT}}</article></div>
+    </main>
+    <footer class="legal-footer shell"><a class="brand" href="/" aria-label="Coverlane home"><img src="/assets/coverlane-mark.png" alt="" width="28" height="28">Coverlane</a>{{LEGAL_LINKS}}<p>Operated by {{OPERATOR_NAME}} · {{OPERATOR_LOCATION}}</p><a href="{{CONTACT_MAILTO}}">{{CONTACT_EMAIL}}</a></footer>
+    <script src="/focus.js" defer></script>
+    {{LEGAL_SCRIPTS}}
+  </body>
+</html>

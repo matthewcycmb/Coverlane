@@ -1,0 +1,25 @@
+# Keep default secret rules. Exceptions match both the reviewed file and exact
+# public value; a replacement/private credential must still fail the scan.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Supabase anon key intentionally shipped in both public clients"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^(src/lib/auth-config\.json|website/auth\.config\.json)$''']
+regexes = ['''^eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91b2ZuZXlwemJncnNob2Vhb2Z4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMDA5MDAsImV4cCI6MjExMTU3NjkwMH0\.VVwOfVO3W3UFom0KG_NDg1X2IPjFPz2TmdmU7O18G1I$''']
+
+[[allowlists]]
+description = "Local collection storage namespace, not a credential"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^src/lib/collections\.tsx$''']
+regexes = ['''^songify\.collections\.v1$''']
+
+[[allowlists]]
+description = "IndexNow ownership value intentionally published as a verification file"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^website/indexnow\.config\.json$''']
+regexes = ['''^b85ab68bb142b27aae6b3b85bf19fe07$''']

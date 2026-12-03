@@ -1,0 +1,12 @@
+import {readFileSync} from 'node:fs';import {spawnSync} from 'node:child_process';
+const mode=process.argv[2];if(!['--check','--apply'].includes(mode))throw Error('Use --check or --apply');
+const versions={'20261203060000':{name:'duration_policy',tests:['duration-policy','public-reel-sync']},'20261203061000':{name:'duration_integrations',tests:['duration-integrations','personalized-recommendations']}};
+const version=process.argv[3]||'20261203060000',config=versions[version];if(!config)throw Error('Unknown policy migration');
+const args=[readFileSync('supabase/.temp/pooler-url','utf8').trim(),'-X','-q','-v','ON_ERROR_STOP=1'];
+const options={env:{...process.env,PGPASSWORD:readFileSync('.data/private/songify-supabase-database-password','utf8').trim(),PGSSLMODE:'require',PGCONNECT_TIMEOUT:'10'},encoding:'utf8',timeout:90000};
+const query=spawnSync('psql',[...args,'-tA','-c',`select exists(select 1 from supabase_migrations.schema_migrations where version='${version}')`],options);
+if(query.status!==0)throw Error('Could not check applied migration');
+const applied=query.stdout.trim()==='t';if(applied&&mode==='--apply')throw Error('Migration is already applied');
+const sql=applied?'':readFileSync(`supabase/migrations/${version}_${config.name}.sql`,'utf8');
+const tests=mode==='--check'?config.tests.map(name=>readFileSync(`tests/${name}.sql`,'utf8')).join('\n'):'';
+const r=spawnSync('psql',args,{...options,input:`BEGIN; SET LOCAL statement_timeout='30s'; SET LOCAL lock_timeout='10s';\n${sql}\n${tests}\n${mode==='--apply'?`INSERT INTO supabase_migrations.schema_migrations(version) VALUES ('${version}'); COMMIT;`:'ROLLBACK;'}`});console.log(r.stdout);console.error(r.stderr);if(r.error)console.error(r.error.message);process.exitCode=r.status||0;

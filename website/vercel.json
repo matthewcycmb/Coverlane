@@ -1,0 +1,134 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "regions": [
+    "pdx1"
+  ],
+  "installCommand": "npm ci --no-audit --no-fund",
+  "buildCommand": "node scripts/build.mjs",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/*.js": {
+      "includeFiles": "{config.json,auth.config.json,legal.config.json}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/leaderboard",
+      "destination": "/api/leaderboard"
+    },
+    {
+      "source": "/leaderboard/",
+      "destination": "/api/leaderboard"
+    },
+    {
+      "source": "/creator/:path*",
+      "destination": "/api/app?path=/creator/:path*"
+    },
+    {
+      "source": "/mix/:path*",
+      "destination": "/api/app?path=/mix/:path*"
+    },
+    {
+      "source": "/shared/:token",
+      "destination": "/api/app?path=/shared/:token"
+    },
+    {
+      "source": "/",
+      "destination": "/api/home"
+    },
+    {
+      "source": "/artist/:username",
+      "destination": "/api/artist?username=:username"
+    },
+    {
+      "source": "/artist/:username/",
+      "destination": "/api/artist?username=:username"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/search",
+      "destination": "/api/app?path=/search"
+    },
+    {
+      "source": "/library",
+      "destination": "/api/app?path=/library"
+    },
+    {
+      "source": "/profile",
+      "destination": "/api/app?path=/profile"
+    },
+    {
+      "source": "/settings",
+      "destination": "/api/app?path=/settings"
+    },
+    {
+      "source": "/login",
+      "destination": "/api/app?path=/login"
+    },
+    {
+      "source": "/signup",
+      "destination": "/api/app?path=/signup"
+    },
+    {
+      "source": "/reset",
+      "destination": "/api/app?path=/reset"
+    },
+    {
+      "source": "/recover",
+      "destination": "/api/app?path=/recover"
+    },
+    {
+      "source": "/auth/:path*",
+      "destination": "/api/app?path=/auth/:path*"
+    },
+    {
+      "source": "/playlist/artist/:username",
+      "destination": "/api/playlist?username=:username"
+    },
+    {
+      "source": "/playlist/artist/:username/",
+      "destination": "/api/playlist?username=:username"
+    },
+    {
+      "source": "/playlist/:path*",
+      "destination": "/api/app?path=/playlist/:path*"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "songify-profile.vercel.app"
+        }
+      ],
+      "destination": "https://coverlane.app/:path*",
+      "permanent": true
+    }
+  ],
+  "headers": [
+    {
+      "source": "/assets/fonts/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/assets/coverlane-mark.png",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=86400"
+        }
+      ]
+    }
+  ]
+}

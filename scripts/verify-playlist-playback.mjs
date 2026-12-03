@@ -1,0 +1,55 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {createClient} from '@supabase/supabase-js';
+import {chromium,expect} from '@playwright/test';
+import {onboardingRecommendations} from '../src/lib/onboarding-recommendations.ts';
+const {supabaseUrl}=JSON.parse(readFileSync('src/lib/auth-config.json'));
+const key=JSON.parse(readFileSync('.data/private/songify-supabase-keys.json')).find(k=>k.name==='service_role').api_key;
+const admin=createClient(supabaseUrl,key,{auth:{persistSession:false,autoRefreshToken:false}});
+const ok=r=>{if(r.error)throw r.error;return r.data};
+const email=`playlist-${randomUUID()}@example.invalid`,password=randomUUID()+'Aa9!';
+const root='.data/playlist-playback',checks=[],faults=[];let uid,browser,page,failure;
+const origin='http://localhost:4182';
+const login=async()=>{
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ page=await context.newPage();page.setDefaultTimeout(30000);page.on('pageerror',e=>faults.push(e.message));
+ await page.goto(origin+'/onboarding/login');await page.getByLabel('Email address').fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Log in',exact:true}).click();
+ return context;
+};
+try{
+ uid=ok(await admin.auth.admin.createUser({email,password,email_confirm:true})).user.id;
+ ok(await admin.from('cl_profiles').upsert({user_id:uid,display_name:'Playlist QA'}));
+ ok(await admin.from('cl_onboarding').upsert({user_id:uid,birthday:'2000-01-01',step:'complete',completed_at:new Date().toISOString()}));
+ const id=randomUUID();ok(await admin.from('cl_playlists').insert({id,user_id:uid,name:'Playlist QA',track_ids:[]}));
+ browser=await chromium.launch({channel:'chrome',args:['--mute-audio']});
+ const context=await login();await page.waitForURL(origin+'/');
+ await page.goto(origin+'/collection/'+id);await expect(page.getByRole('button',{name:'Add to this playlist',exact:true})).toBeVisible();
+ await page.screenshot({path:root+'/empty-playlist.png'});
+ await page.getByRole('button',{name:/^Add recommended /}).first().click();
+ await expect(page.getByRole('button',{name:'Add to this playlist',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/^Play saved song /})).toHaveCount(1);
+ await page.screenshot({path:root+'/populated-playlist.png'});
+ await page.getByRole('button',{name:'Personal playlist options'}).click();
+ await expect(page.getByRole('button',{name:'Add songs',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Edit songs',exact:true}).click();
+ await page.getByRole('button',{name:/^Remove saved song /}).click();
+ await expect(page.getByRole('button',{name:'Add to this playlist',exact:true})).toBeVisible();
+ checks.push('Empty → add song → hide large add section → menu Add songs → remove last song restores section');
+ await context.close();
+ const artists=['xnxvyn','jdoii26','christianlittleguitar'],sounds=['acoustic','guitar'];
+ ok(await admin.from('cl_onboarding').update({step:'playlist-songs',completed_at:null,artists,sounds,playlist_draft:{name:'My guitar picks',tracks:[]}}).eq('user_id',uid));
+ await login();await page.waitForURL(origin+'/onboarding/playlist-songs');
+ const catalog=await (await fetch('https://ouofneypzbgrshoeaofx.supabase.co/functions/v1/songify/api/library')).json();
+ const expected=onboardingRecommendations(catalog.playlists,{artists,sounds});
+ expect(expected).toHaveLength(9);
+ const buttons=page.getByRole('button',{name:/^Add first playlist song /});
+ await expect(buttons).toHaveCount(9);
+ expect(await buttons.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')))).toEqual(expected.map(t=>'Add first playlist song '+t.title));
+ await page.waitForTimeout(1500);await page.screenshot({path:root+'/tailored-onboarding.png'});
+ await buttons.nth(0).click();await buttons.nth(0).click();await buttons.nth(0).click();
+ await expect(page.getByRole('button',{name:'Continue',exact:true})).toBeEnabled();
+ writeFileSync(root+'/onboarding-picks.json',JSON.stringify(expected.map(t=>({artist:t.creatorUsername,id:t.id,title:t.title,likes:t.likeCount})),null,2));
+ checks.push('Onboarding shows exactly 3 matching popular songs from each of 3 selected artists, in expected order; selecting 3 enables Continue');
+ expect(faults).toEqual([]);
+}catch(e){failure=e.message;if(page)await page.screenshot({path:root+'/browser-failure.png'}).catch(()=>{});throw e}
+finally{await browser?.close();if(uid)ok(await admin.auth.admin.deleteUser(uid));writeFileSync(root+'/browser.json',JSON.stringify({checks,faults,failure},null,2));console.log(JSON.stringify({checks,faults,failure}));}
