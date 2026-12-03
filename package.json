@@ -69,7 +69,7 @@
     "website:typecheck": "tsc --project website/tsconfig.json",
     "website:lint": "eslint website/src --max-warnings=0",
     "website:test": "playwright test --config website/playwright.config.ts",
-    "website:deploy": "vercel deploy --cwd website --prod",
+    "website:deploy": "vercel deploy --prod",
     "admin": "node scripts/admin.mjs",
     "sync:status": "node scripts/public-reel-sync-status.mjs",
     "followers:status": "node scripts/follower-refresh.mjs status",

@@ -89,13 +89,18 @@ These commands run from the repository root. WebKit is a Safari-engine check, no
 
 ## Deploy
 
-The existing Vercel project is `coverlane`, scope `matthewcycmbs-projects`:
+The existing Vercel project is `coverlane`, scope `matthewcycmbs-projects`. Its **Root Directory must be `website`** in Vercel Settings → Build and Deployment. Git pushes include the whole mobile/web repository; Vercel must build the website subdirectory. Keep “Include files outside the root directory” enabled.
+
+Run CLI deployments from the repository root after linking that directory once:
 
 ```sh
-npx vercel deploy --cwd website --prod --yes --archive=tgz
+npx vercel link --project coverlane --scope matthewcycmbs-projects --yes
+npm run website:deploy -- --yes --archive=tgz
 ```
 
-`vercel.json` installs website dependencies and builds the static bundle. `.vercelignore` includes app source and public auth configuration, excluding test credentials and local artifacts. `config.json` sets the canonical origin to `https://coverlane.app`. Old Songify profile links redirect to the new domain. Existing creator routes and the sitemap update directly from the hosted catalog without a website rebuild.
+`website/vercel.json` installs website dependencies and builds the static bundle, with output in `website/dist`. The repository-root `vercel.json` deliberately fails installation/build if the project root is accidentally reset, preventing an empty production deployment. `.vercelignore` includes app source and public auth configuration, excluding test credentials and local artifacts. `config.json` sets the canonical origin to `https://coverlane.app`. Old Songify profile links redirect to the new domain. Existing creator routes and the sitemap update directly from the hosted catalog without a website rebuild.
+
+Before promotion, inspect the deployment for populated functions/routes and verify `/`, `/artist/_aaibelll__/`, `/library`, `/player.js`, and `/sitemap.xml`. A `READY` status alone does not prove the site works. See [the December 3 deployment incident](../docs/vercel-root-incident.md).
 
 The static policy/support pages remain available without JavaScript. Their operator details live in `legal.config.json`. Rights-report links preserve the selected creator and original Reel; the report form opens the visitor’s email client without sending automatically. No advertising scripts are included. Optional PostHog analytics and masked public-page replay are configured with POSTHOG_PROJECT_TOKEN and POSTHOG_HOST; see docs/web-analytics.md.
 

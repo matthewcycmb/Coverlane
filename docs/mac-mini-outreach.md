@@ -10,6 +10,7 @@ Current operating guide, prepared December 3, 2026. This is the entry point for 
 - The existing Supabase project holds the catalog, media, ownership, visibility, deletion decisions and sync leases. Do not create a new database or copy the music library to run outreach.
 - Private local checkpoints, evidence, screenshots and Gmail receipts live in .data/outreach/HANDLE/. Transfer them separately before new outreach.
 - Read AGENTS.md, the repository's coverlane-creator-outreach SKILL.md and its references/operations.md. Older README/prototype sections and dated verification notes are historical; this guide and the actual implementation describe current operation.
+- Vercel's existing project must keep Root Directory set to `website`. The repository contains both mobile and web source. Do not reset this setting or deploy from the nested website directory; see website/README.md. The root guard blocks accidental empty deployments. Creator imports need no website deployment.
 
 ## Set up the Mac mini
 
