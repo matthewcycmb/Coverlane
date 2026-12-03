@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { Analytics } from "@vercel/analytics/react";
 import App from "./App";
 import { analyticsError } from "./analytics";
 import "./styles.css";
@@ -25,5 +26,6 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 createRoot(document.getElementById("web-player")!).render(
   <Boundary>
     <App />
+    <Analytics />
   </Boundary>,
 );
