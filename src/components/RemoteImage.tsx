@@ -6,6 +6,7 @@ import { useLibrary } from '../lib/library';
 import { usePreferences } from '../lib/preferences';
 import { artworkQueue, type ArtworkPriority } from '../lib/artwork-queue';
 import { ArtworkFocus } from './ArtworkScope';
+import { CreatorArtwork } from '../lib/creator-artwork';
 
 // One image pipeline for avatars, banners, tiles and playback covers. A stable
 // key survives short-lived Storage signatures and cold process restarts.
@@ -13,14 +14,15 @@ export function RemoteImage({ file, transition, enabled = true, ...props }: Omit
   const { library } = useLibrary();
   const { reduceMotion } = usePreferences();
   const focused = useContext(ArtworkFocus);
+  const privateArtwork = useContext(CreatorArtwork);
   const fallback = mediaUrl(file)!;
-  const prepared = library.artwork?.urls[file];
+  const prepared = privateArtwork.urls[file] || library.artwork?.urls[file];
   // Imported avatars can be overwritten under the same name. Song posters and
   // uploaded owner photos use versioned/unique filenames already.
   const revision = library.playlists.find(p => p.avatar === file || p.banner === file)?.updatedAt || '';
   const cacheKey = `${fallback}:${revision}`;
   return <QueuedImage key={cacheKey} {...props} file={file} cacheKey={cacheKey} uri={prepared || fallback} fallback={fallback}
-    expiresAt={library.artwork?.expiresAt || 0} active={focused.active && enabled} epoch={focused.epoch} transition={reduceMotion ? 0 : transition ?? 120} />;
+    expiresAt={privateArtwork.urls[file] ? privateArtwork.expiresAt : library.artwork?.expiresAt || 0} active={focused.active && enabled} epoch={focused.epoch} transition={reduceMotion ? 0 : transition ?? 120} />;
 }
 
 function QueuedImage({ file, cacheKey, uri, expiresAt, fallback, active, epoch, priority = 'normal', onLoad, onError, ...props }: Omit<ImageProps, 'source'> & { file: string; cacheKey: string; uri: string; expiresAt: number; fallback: string; active: boolean; epoch: number }) {

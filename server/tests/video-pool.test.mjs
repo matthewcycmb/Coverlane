@@ -34,3 +34,32 @@ test('buffering audio releases idle video downloads without waiting for the navi
   pool.setAudioPriority(false);const resumed=pool.acquire('resumed',100);resumed.release();
   assert.equal(released.includes('resumed'),false);pool.setAudioPriority(true);
 });
+
+test('a failed visible video reloads once across shared surfaces and resumes at the latest audio time', async () => {
+  let loads = 0, plays = 0;
+  const video = { currentTime: 0, status: 'readyToPlay', bufferedPosition: 30, play() { plays++; }, pause() {}, release() {} };
+  const pool = new CoverVideoPool(() => video, 0, async () => { loads++; video.status = 'readyToPlay'; }, 1);
+  const home = pool.acquire('song', 200), player = pool.acquire('song', 330);
+  player.sync.update(true, 2);
+  video.status = 'error';
+  home.retry(); player.retry(); player.retry();
+  await delay(10);
+  assert.equal(loads, 1);
+  player.sync.update(true, 5);
+  assert.equal(video.currentTime, 5);
+  assert.equal(plays, 2, 'Replacement must restart the decoder even though audio kept playing');
+  player.release(); home.release();
+});
+
+test('video retry is bounded, cancelled when hidden, and never retries a released decoder', async () => {
+  let loads = 0;
+  const pool = new CoverVideoPool(() => ({ currentTime: 0, status: 'error', bufferedPosition: 0, play() {}, pause() {}, release() {} }), 0, async () => { loads++; throw new Error('offline'); }, 1);
+  const warm = pool.acquire('warm', null); warm.retry();
+  const hidden = pool.acquire('hidden', 200); hidden.retry(); hidden.release();
+  const visible = pool.acquire('visible', 200); visible.retry();
+  await delay(30);
+  visible.retry(); await delay(10);
+  assert.equal(loads, 2, 'Only the visible source may retry, at most twice');
+  visible.release(); warm.release(); await delay(5);
+  visible.retry(); await delay(5); assert.equal(loads, 2);
+});

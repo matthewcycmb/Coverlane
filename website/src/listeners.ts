@@ -1,19 +1,21 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { webRequest } from "./client";
 import type { Track } from "./types";
+import { optionalAnalyticsAllowed, privacyChangeEvent } from './privacy-consent';
 
 const visitorKey = "coverlane-listener-id";
 let visitor: string | undefined;
 export function listenerVisitorId() {
   if (visitor) return visitor;
   try {
-    const saved = localStorage.getItem(visitorKey);
+    const saved = optionalAnalyticsAllowed() ? localStorage.getItem(visitorKey) : null;
     if (saved && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(saved)) return visitor = saved;
   } catch { /* Private browsing can disable persistent storage. */ }
   visitor = crypto.randomUUID();
-  try { localStorage.setItem(visitorKey, visitor); } catch { /* Keep this session's identity. */ }
+  try { if (optionalAnalyticsAllowed()) localStorage.setItem(visitorKey, visitor); } catch { /* Keep this session's identity. */ }
   return visitor;
 }
+window.addEventListener(privacyChangeEvent, () => { visitor = undefined; });
 type Count = { monthlyListeners: number; observedAt: string };
 let counts: Record<string, Count> = {};
 const playVersions = new Map<string, number>();
@@ -29,10 +31,11 @@ function receive(username: string, result: Count) {
   return true;
 }
 export async function recordListener(song: Track, receipt?: string) {
-  if (!receipt) return; // Old cached media responses remain playable during rollout.
+  if (!receipt || !optionalAnalyticsAllowed()) return; // Playback remains available without optional measurement.
   playVersions.set(song.username, (playVersions.get(song.username) || 0) + 1);
   const body = { username: song.username, id: song.id, visitorId: listenerVisitorId(), receipt };
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (!optionalAnalyticsAllowed()) return;
     try { receive(song.username, await webRequest("listen", body)); return; }
     catch { if (!attempt) await new Promise(resolve => setTimeout(resolve, 1500)); }
   }

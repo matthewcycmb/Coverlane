@@ -285,7 +285,7 @@ test("likes, listener profile photos, theme and logout persist correctly", async
   await editor.getByLabel("Bio", { exact: true }).fill("A test listener.");
   await editor
     .getByLabel("Profile photo")
-    .setInputFiles("website/assets/coverlane.png");
+    .setInputFiles("website/assets/coverlane-v2.png");
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editor).toHaveCount(0);
   await expect(

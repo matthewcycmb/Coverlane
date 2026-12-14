@@ -40,6 +40,7 @@ export function createHandler({ rpc, storage, adminToken, ownerSession }) {
   const reply = (data, status = 200) => Response.json(data, { status, headers: cors });
   const artworkManifest = createArtworkManifest(storage);
   const webArtworkManifest = createArtworkManifest(storage, Date.now, 4);
+  const creatorArtworkManifest = createArtworkManifest(storage, Date.now, 4);
   const playbackManifest = createPlaybackManifest(storage);
   const playlistPlaybackManifest = createPlaybackManifest(storage, Date.now, Infinity);
   return async req => {
@@ -47,7 +48,7 @@ export function createHandler({ rpc, storage, adminToken, ownerSession }) {
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
       if (!['GET', 'HEAD', 'POST'].includes(req.method)) return reply({ error: 'Method not allowed.' }, 405);
       const url = new URL(req.url); const route = url.pathname.replace(/^\/functions\/v1\/songify|^\/songify/, '');
-      if (route === '/health' && req.method === 'GET') { await rpc('catalog'); return reply({ ok: true, service: 'songify', hosted: true }); }
+      if (route === '/health' && req.method === 'GET') { await rpc('health'); return reply({ ok: true, service: 'songify', hosted: true }); }
       const provided = req.headers.get('Authorization')?.replace(/^Bearer /, '') || '';
       const admin = !!adminToken && provided.length <= 256 && await hash(provided) === await hash(adminToken);
       const token = req.headers.get('X-Creator-Session') || (route.startsWith('/media/') ? url.searchParams.get('creator') : '') || '';
@@ -74,19 +75,27 @@ export function createHandler({ rpc, storage, adminToken, ownerSession }) {
       if (route === '/api/web-library' && req.method === 'GET') {
         // Browsing needs metadata and a few shelf covers, never prepared audio.
         // Use the same fresh publication check as native; no stale catalog cache.
-        const profiles = (await rpc('catalog')).map(publicProfile).filter(Boolean);
+        const name = url.searchParams.get('username');
+        const home = !name && url.searchParams.get('view') === 'home';
+        if (name !== null && !usernamePattern.test(name)) throw failure('Creator not found.', 404);
+        // Instagram bio links must not read every creator before rendering one.
+        const profiles = (await (name ? rpc('catalog', name) : rpc('catalog'))).map(publicProfile).filter(Boolean);
+        if (name && !profiles.length) throw failure('Creator not found.', 404);
         const playlists = profiles.map(p => ({
           username: p.username, name: p.name, avatar: p.avatar, banner: p.banner, playlistName: p.playlistName, playlistCover: p.playlistCover,
           biography: p.biography, followers: p.followers, monthlyListeners: p.monthlyListeners || 0,
           tiktokFollowers: p.tiktokFollowers,
+          ...(home ? { discoveryEngagement: p.tracks.reduce((n, t) => n + Math.max(0, engagementCount(t)), 0) } : {}),
           creatorPlaylists: p.creatorPlaylists || [],
-          tracks: p.tracks.map(t => ({
+          // Home already uses only the top fifteen songs per creator. Keep the
+          // rest on the server until Search or the full creator page is opened.
+          tracks: (home ? [...p.tracks].sort((a, b) => engagementCount(b) - engagementCount(a) || (b.publishedAt || '').localeCompare(a.publishedAt || '') || a.id.localeCompare(b.id)).slice(0, 15) : p.tracks).map(t => ({
             id: t.id, title: t.title, artwork: t.artwork, duration: t.duration,
             likeCount: t.likeCount, viewCount: t.viewCount, color: t.color,
             sourceUrl: t.sourceUrl, hasVideo: !!t.video, publishedAt: t.publishedAt,
           })),
         }));
-        return reply({ playlists, artwork: await webArtworkManifest(profiles) });
+        return reply({ playlists, ...(home ? { view: 'home' } : {}), ...(name ? { scope: name } : {}), artwork: await (name ? creatorArtworkManifest : webArtworkManifest)(profiles) });
       }
       if (route === '/api/library' && req.method === 'GET') {
         const playlists = (await rpc('catalog')).map(publicProfile).filter(Boolean);

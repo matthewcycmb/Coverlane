@@ -6,7 +6,7 @@ import { coverStyle, coverStyleId } from './cover-styles.ts';
 type Preferences = { artists?: string[]; sounds?: string[]; follows?: string[]; liked?: { username: string; trackId: string }[] };
 export type PersonalMix = Playlist & { key: string; description: string; color?: string };
 const featureCatalogs = new WeakMap<Playlist[], RecommendationCatalog>();
-export function personalizedHome(creators: Playlist[], preferences: Preferences, session = 0) {
+export function personalizedHome(creators: Playlist[], preferences: Preferences, session = 0, preparedCatalog?: RecommendationCatalog) {
   const pool = trendingTracks(creators, session);
   const available = new Map(creators.filter(a => pool.some(t => t.creatorUsername === a.username)).map(a => [a.username, a]));
   const chosen = [...new Set([...(preferences.artists || []), ...(preferences.follows || [])])].flatMap(id => available.get(id) || []);
@@ -15,7 +15,7 @@ export function personalizedHome(creators: Playlist[], preferences: Preferences,
   const base = { createdAt: '', updatedAt: '' };
   const mixes: PersonalMix[] = artists.map(artist => ({ ...base, key: `artist:${artist.username}`, username: `mix:artist:${artist.username}`, name: `${artist.name} Mix`, avatar: artist.avatar, description: `Covers from ${artist.name}.\nPicked for your first listen.`, tracks: pool.filter(t => t.creatorUsername === artist.username) }));
   // Restrict feature analysis to the same top-fifteen pool used by Home playback.
-  let catalog = featureCatalogs.get(creators);
+  let catalog = preparedCatalog ?? featureCatalogs.get(creators);
   if (!catalog) { catalog = buildRecommendationCatalog(creators.map(a => ({ ...a, tracks: pool.filter(t => t.creatorUsername === a.username) }))); featureCatalogs.set(creators, catalog); }
   const selected = new Set(artists.map(a => a.username));
   const covers: PersonalMix[] = [...new Set((preferences.sounds || []).map(coverStyleId))].flatMap(id => {

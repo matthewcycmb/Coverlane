@@ -22,10 +22,18 @@ export default function MotionCover({ source, playing, seconds, visible = true, 
 function VideoSurface({ lease, playing, seconds, visible }: { lease: Lease; playing: boolean; seconds?: number; visible: boolean }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const align = () => lease.sync.update(playing, seconds);
+    const align = () => {
+      lease.sync.update(playing, seconds);
+      if (lease.video.status === 'error') lease.retry();
+    };
     align();
-    const subscription = lease.video.addListener('statusChange', align);
-    return () => subscription.remove();
+    let active = true;
+    const subscription = lease.video.addListener('statusChange', () => {
+      // Native statusChange can arrive before the shared status property has
+      // changed. Align after that update, using the current audio position.
+      queueMicrotask(() => { if (active) align(); });
+    });
+    return () => { active = false; subscription.remove(); };
   }, [lease, playing, seconds]);
   return <View pointerEvents="none" testID="video-cover" style={[StyleSheet.absoluteFill, { opacity: ready && visible ? 1 : 0 }]}><VideoView player={lease.video} nativeControls={false} contentFit="cover" surfaceType="textureView" onFirstFrameRender={() => setReady(true)} style={StyleSheet.absoluteFill} /></View>;
 }

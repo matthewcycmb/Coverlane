@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Coverlane",
+    "NSPhotoLibraryUsageDescription": "Choose cover videos, cover art, profile photos or banners for Coverlane.",
+    "NSPhotoLibraryAddUsageDescription": "Save the Coverlane song cards you choose to share to your photos.",
+    "NSLocalNetworkUsageDescription": "Coverlane connects to your Mac to import and play your playlists."
+  },
+  "android": {
+    "app_name": "Coverlane"
+  }
+}

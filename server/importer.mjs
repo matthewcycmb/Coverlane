@@ -7,7 +7,7 @@ import { TikTokBrowser } from './tiktok.mjs';
 import { extractTrack, download, saveVideoPoster, retainVideo } from './media.mjs';
 import { comparePopularity, normalizeLikeCount } from './domain.mjs';
 import { classifyTrack } from './classification.mjs';
-import { meetsEngagementMinimum, withCreatorPolicy, meetsDurationMinimum, MINIMUM_TRACK_SECONDS, MINIMUM_REEL_LIKES } from '../supabase/functions/_shared/catalog.mjs';
+import { meetsEngagementMinimum, withCreatorPolicy, meetsDurationMinimum, importsAllReels, MINIMUM_TRACK_SECONDS, MINIMUM_REEL_LIKES } from '../supabase/functions/_shared/catalog.mjs';
 import { CloudMedia } from './cloud-media.mjs';
 
 export class Importer {
@@ -102,12 +102,12 @@ export class Importer {
     try {
       update({ status: 'discovering', message: 'Finding the creator’s public videos…' });
       const savedCodes = this.store.playlist(job.username)?.tracks.filter(track => track.audio && (existsSync(path.join(this.store.mediaDirectory, track.audio)) || this.cloudMedia.has(track.audio))).map(track => track.id) || [];
-      const found = await browser.discover(job.username, count => update({ discovered: count, message: `Found ${count} Reels. Checking for more…` }), { incremental: job.incremental, savedCodes, minimumLikes: job.username === '_bloodydrums_' ? 0 : MINIMUM_REEL_LIKES });
+      const found = await browser.discover(job.username, count => update({ discovered: count, message: `Found ${count} Reels. Checking for more…` }), { incremental: job.incremental, savedCodes, minimumLikes: job.username === '_bloodydrums_' || importsAllReels(job.username) ? 0 : MINIMUM_REEL_LIKES });
       const playlist = this.store.ensurePlaylist(job.username);
       Object.assign(playlist, found.profile || {});
       playlist.source = job.source || 'instagram';
       playlist.name = found.name || playlist.name;
-      playlist.importPolicy = { minimumLikes: job.username === '_bloodydrums_' ? 0 : MINIMUM_REEL_LIKES, minimumSeconds: MINIMUM_TRACK_SECONDS, rankingMetric: job.username === '_bloodydrums_' ? 'views' : 'likes' };
+      playlist.importPolicy = { minimumLikes: job.username === '_bloodydrums_' || importsAllReels(job.username) ? 0 : MINIMUM_REEL_LIKES, minimumSeconds: importsAllReels(job.username) ? 0 : MINIMUM_TRACK_SECONDS, rankingMetric: job.username === '_bloodydrums_' ? 'views' : 'likes' };
       if (!playlist.avatar && found.avatar) {
         try { const file = `${job.username}-avatar.jpg`; await download(found.avatar, path.join(this.store.mediaDirectory, file), signal, 5 * 1024 * 1024); playlist.avatar = file; }
         catch { signal.throwIfAborted(); }
@@ -159,7 +159,7 @@ export class Importer {
           const media = await readMedia(code);
           const likeCount = Object.hasOwn(found.likeCounts || {}, code) ? normalizeLikeCount(found.likeCounts[code]) : normalizeLikeCount(media.likeCount);
           if (!meetsEngagementMinimum(withCreatorPolicy({ likeCount },job.username))) { update({ skipped: job.skipped + 1, processed: job.processed + 1 }); return; }
-          if (Number.isFinite(media.duration) && media.duration > 0 && !meetsDurationMinimum(media)) { update({ skipped: job.skipped + 1, processed: job.processed + 1 }); return; }
+          if (Number.isFinite(media.duration) && media.duration > 0 && !meetsDurationMinimum(withCreatorPolicy(media, job.username))) { update({ skipped: job.skipped + 1, processed: job.processed + 1 }); return; }
           media.artworkUrl = found.artwork?.[code];
           this.reserveMediaSpace();
           update({ message: `Importing ${job.processed + 1} of ${job.discovered} · ${media.title}` });

@@ -70,3 +70,10 @@ test('view counts remain independent from hidden likes and are never inferred fr
  const media=normalizeMedia({code:'abcde',user:{username:'artist'},has_audio:true,video_versions:[{url:'https://cdn.cdninstagram.com/video.mp4'}],like_count:3,like_and_view_counts_disabled:true,play_count:12345,video_duration:23},'artist','abcde');
  assert.equal(media.likeCount,null);assert.equal(media.viewCount,12345);assert.equal(media.duration,23);
 });
+
+test('explicit preferences and unknown regions skip unused metadata analysis during playback renders', () => {
+ const track = { id: 'unfiltered', get title() { assert.fail('No regional filter needs music features'); } };
+ for (const input of [{ languages: ['en'] }, { scenes: ['k-pop'] }, { deviceMarket: { region: 'XX', language: 'xx' } }]) {
+  assert.deepEqual(regionalTracks([track], input), [track]);
+ }
+});

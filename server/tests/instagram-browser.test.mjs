@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readBrowserConnection } from '../instagram.mjs';
+import { InstagramBrowser, readBrowserConnection } from '../instagram.mjs';
 
 async function profilePage(items) {
   return vm.runInNewContext(`(${readBrowserConnection.toString()})('collaborator', 'posts', null, null)`, {
@@ -42,4 +42,35 @@ test('normal author identity stays intact and unrelated owners are never substit
   assert.equal(own.userId, '222');
   const unrelated = await profilePage([{ user: { username: 'publisher', pk: '111' } }]);
   assert.equal(unrelated.userId, undefined);
+});
+
+test('an empty Posts grid still discovers and paginates Reels using the verified profile ID', async () => {
+  const calls = [];
+  const browser = new InstagramBrowser('empty-grid-test');
+  browser.command = async () => ({});
+  browser.cacheProfileMedia = async () => {};
+  browser.evaluate = async (fn, username, kind, userId, cursor) => {
+    if (fn.name === 'readProfilePage') return { name: 'Creator', codes: [], empty: true, profile: {} };
+    calls.push({ username, kind, userId, cursor });
+    if (kind === 'posts') return { codes: [], media: [], hasMore: false };
+    assert.equal(userId, '222');
+    return { codes: [cursor ? 'ReelSecond' : 'ReelFirst'], media: [], name: 'Creator',
+      hasMore: !cursor, next: cursor ? null : 'page-two' };
+  };
+  const result = await browser.discover('collaborator', () => {}, { profileUserId: '222' });
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.codes, ['ReelFirst', 'ReelSecond']);
+  assert.equal(calls.filter(call => call.kind === 'reels').length, 2);
+});
+
+test('a verified profile ID does not bypass a browser access stop', async () => {
+  const browser = new InstagramBrowser('access-stop-test');
+  browser.command = async () => ({});
+  browser.evaluate = async (fn, _username, kind) => {
+    if (fn.name === 'readProfilePage') return { name: 'Creator', codes: [], empty: true };
+    assert.equal(kind, 'posts');
+    return { stop: true, error: 'Instagram requires an access check.' };
+  };
+  await assert.rejects(browser.discover('collaborator', () => {}, { profileUserId: '222' }),
+    error => error.stopImport && /access check/.test(error.message));
 });

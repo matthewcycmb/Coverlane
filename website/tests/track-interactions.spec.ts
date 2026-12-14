@@ -3,9 +3,9 @@ import { renderPlayer, webCatalog } from "../lib/player.mjs";
 import { mockPreviews } from "./preview-fixture";
 
 const artist = {
-  username: "tap_artist", name: "Tap artist", avatar: "/assets/coverlane-mark.png",
+  username: "tap_artist", name: "Tap artist", avatar: "/assets/coverlane-mark-v2.png",
   tracks: Array.from({ length: 15 }, (_, n) => ({ id: String(n), title: `Touch song ${n}`,
-    artwork: "/assets/coverlane-mark.png", duration: 30, likeCount: 20000 - n })),
+    artwork: "/assets/coverlane-mark-v2.png", duration: 30, likeCount: 20000 - n })),
 };
 const catalog = { playlists: [artist] };
 test.beforeEach(async ({ page, baseURL }) => {

@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';import {spawnSync} from 'node:child_process';
 const mode=process.argv[2];if(!['--check','--apply'].includes(mode))throw Error('Use --check or --apply');
-const versions={'20261203060000':{name:'duration_policy',tests:['duration-policy','public-reel-sync']},'20261203061000':{name:'duration_integrations',tests:['duration-integrations','personalized-recommendations']}};
+const versions={'20261203060000':{name:'duration_policy',tests:['duration-policy','public-reel-sync']},'20261203061000':{name:'duration_integrations',tests:['duration-integrations','personalized-recommendations']},'20261206143000':{name:'loo_pp10_all_reels',tests:['duration-policy','loo-pp10-all-reels','duration-integrations']},'20261206150000':{name:'jaydenspiano_all_music',tests:['duration-policy','loo-pp10-all-reels','jaydenspiano-all-music','duration-integrations']}};
+versions['20261214001000']={name:'wyattsvay_all_music',tests:['duration-policy','wyattsvay-all-music','duration-integrations']};
 const version=process.argv[3]||'20261203060000',config=versions[version];if(!config)throw Error('Unknown policy migration');
 const args=[readFileSync('supabase/.temp/pooler-url','utf8').trim(),'-X','-q','-v','ON_ERROR_STOP=1'];
 const options={env:{...process.env,PGPASSWORD:readFileSync('.data/private/songify-supabase-database-password','utf8').trim(),PGSSLMODE:'require',PGCONNECT_TIMEOUT:'10'},encoding:'utf8',timeout:90000};

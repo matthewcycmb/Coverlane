@@ -5,7 +5,7 @@ import path from 'node:path';
 import { parseProfile } from './domain.mjs';
 
 export const OUTREACH_SENDER = 'matthewchan071010@gmail.com';
-export const OUTREACH_VERSION = 1;
+export const OUTREACH_VERSION = 3;
 export const profileLink = username => `https://coverlane.app/artist/${parseProfile(username)}/`;
 export const digest = value => createHash('sha256').update(value).digest('hex');
 export const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -13,7 +13,11 @@ export const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&'
 export function publicContacts(profile) {
   // Only evidence from this creator's public profile; never generate addresses.
   const evidence = [profile.biography || '', profile.businessEmail || '', profile.publicEmail || ''].join('\n');
-  const emails = [...new Set((evidence.match(/[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9.-]*[A-Z0-9])?\.[A-Z]{2,}/gi) || []).map(x => x.toLowerCase()))];
+  // Social links such as www.tiktok.com/@guitar.les are URLs, not email
+  // addresses. Keep the original evidence for the contact's source text.
+  const biography = String(profile.biography || '').replace(/\b(?:https?:\/\/|www\.[^\s/@<>]+\/)[^\s<>]+/gi, ' ');
+  const addressEvidence = [biography, profile.businessEmail || '', profile.publicEmail || ''].join('\n');
+  const emails = [...new Set((addressEvidence.match(/[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9.-]*[A-Z0-9])?\.[A-Z]{2,}/gi) || []).map(x => x.toLowerCase()))];
   return emails.map(email => ({ email, source: `https://www.instagram.com/${parseProfile(profile.username)}/`, evidence: evidence.split('\n').find(line => line.toLowerCase().includes(email))?.trim() }));
 }
 
@@ -42,29 +46,32 @@ export function selectCover(tracks, savedId, pick = randomInt) {
   return tracks[pick(tracks.length)];
 }
 
-export function composeOutreach({ name, username, coverUrl, attachmentCount }) {
-  if (!attachmentCount) throw new Error('Attach a verified profile preview before composing the email.');
-  if (!/^https:\/\/(?:www\.)?instagram\.com\/reel\/[\w-]{5,20}\/$/.test(coverUrl)) throw new Error('Use a verified Instagram Reel link.');
-  const preview = profileLink(username);
-  const greeting = String(name || '').replace(/[\r\n]+/g, ' ').trim();
-  if (!greeting) throw new Error('A real creator name is required.');
+export function composeOutreach({ name, greetingName, artistType = 'cover artists', attachmentCount, manualAttachments = false }) {
+  if (!attachmentCount && !manualAttachments) throw new Error('Attach a verified profile preview before composing the email.');
+  const creatorName = String(name || '').replace(/[\r\n]+/g, ' ').trim();
+  const greeting = String(greetingName ?? name ?? '').replace(/[\r\n]+/g, ' ').trim();
+  if (!creatorName || !greeting) throw new Error('A real creator name is required.');
+  const creators = String(artistType || 'cover artists').replace(/[\r\n]+/g, ' ').trim() || 'cover artists';
   const paragraphs = [
-    `Hey ${greeting},`,
-    'I know you’re busy, so I’ll keep this short.',
-    'I’m Matthew, I’m in high school and I love building products people actually use (and listening to good music)',
-    'I previously built and grew konvoinstall.com solo, an app that removes Reels from Instagram and only shows your Messages.\n(It has 30K+ downloads across 100 countries and growing on the appstore)',
-    'I’m also a content creator with 13.1K+ followers https://www.instagram.com/matthewasherelol/ where I post videos about the side projects I built.',
-    'And currently, I’m building Coverlane, the Spotify for Instagram Cover Artists',
-    'Its a free platform for Instagram cover artists like you to have your own playlist, imported from the Reels you post so your fans can listen to your work on repeat in one place.',
-    'The app is not out yet but I’m inviting a few guitarists to help shape the product, because it is currently in its very early stages and I’d love to include you!',
-    `I think your work is going to be the next big thing, and I really like this cover you made: ${coverUrl}`,
-    `I’ve already set up what your profile would look like and imported the music you made, you can check the attachments below, and a preview link: ${preview}`,
-    'If you are interested, would you be down for a quick 15-minute call this week? I would love your honest take!',
-    'Best, Matthew Chan',
+    greetingName === undefined ? `Hey ${greeting},` : `Hey, ${greeting}`,
+    "I'm Matthew. I'm 16 and I previously built an app (konvoinstall.com) to 30K+ downloads, and I have 13.1K followers on Instagram.",
+    'I came across your profile and loved the covers you’ve made, so I put together a playlist of your music covers on Coverlane, the Spotify for Instagram cover artists.',
+    "It's a free centralised platform for Instagram cover artists like you to have your own playlist.",
+    `The app is currently in beta and I’m inviting a few ${creators} to help shape the product, because it is currently in its very early stages and I’d love to include you!`,
+    'I think your work is going to be the next big thing',
+    "I've already set up your profile and how your playlist would look like, so please see the attachments below",
+    'If you are interested, let me know by replying to this email!',
+    '(P.S I reply in under 5 minutes)',
+    'Best,\nMatthew',
   ];
   const text = paragraphs.join('\n\n');
-  const html = paragraphs.map(p => `<p>${escapeHtml(p).replace(/https:\/\/[^\s<]+/g, u => `<a href="${u}">${u}</a>`).replace(/\n/g, '<br>')}</p>`).join('\n');
-  return { subject: `I built your Coverlane profile, ${greeting}`, text, html };
+  const body = paragraphs.map((p, index) => {
+    let content = escapeHtml(p).replace(/\n/g, '<br>');
+    if (index === 1) content = content.replace('konvoinstall.com', '<a href="https://konvoinstall.com" style="color:#1155cc;text-decoration:underline;font-family:inherit;font-size:inherit;font-weight:inherit;">konvoinstall.com</a>');
+    return `<p style="margin:0 0 16px;">${content}</p>`;
+  }).join('\n');
+  const html = `<div dir="auto" style="font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:400;font-style:normal;line-height:1.38;color:#000000;">${body}</div>`;
+  return { subject: `${creatorName}, I made a playlist for you`, text, html };
 }
 
 export async function readState(dir) {
@@ -102,7 +109,7 @@ export function assertDraftReady(state, now = Date.now()) {
   const checkedAt = Date.parse(state.verification?.checkedAt);
   if (!Number.isFinite(checkedAt) || now < checkedAt || now - checkedAt > 86400000) throw new Error('Refresh profile/media verification before drafting.');
   if (!state.contact?.email || !state.contact?.source || !state.contact?.evidence) throw new Error('A verified public contact email is required.');
-  if (!state.attachments?.length || !state.message) throw new Error('Preview attachments and email text are required.');
+  if (!Array.isArray(state.attachments) || (!state.attachments.length && state.draftPreferences?.manualAttachments !== true) || !state.message) throw new Error('Preview attachments and email text are required unless Matthew will add the attachments himself.');
 }
 
 export function gmailPayload(state) {
@@ -110,5 +117,5 @@ export function gmailPayload(state) {
     payload: { mime_type: 'multipart/alternative', parts: [
       { mime_type: 'text/plain', charset: 'UTF-8', body: { content: state.message.text } },
       { mime_type: 'text/html', charset: 'UTF-8', body: { content: state.message.html } },
-    ] }, attachment_files: state.attachments.map(a => a.path) };
+    ] }, ...(state.attachments.length ? { attachment_files: state.attachments.map(a => a.path) } : {}) };
 }

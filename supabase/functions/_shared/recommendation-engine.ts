@@ -103,7 +103,8 @@ export function rankMusic(catalog: MusicCandidate[], input: TasteInput, options:
     const published = Date.parse(c.track.publishedAt || ''), freshness = Number.isFinite(published) ? Math.exp(-Math.max(0, now - published) / (30 * 86400000)) : 0;
     const repeatPenalty = last !== undefined && last < 30 * 60000 ? 0.5 : 0;
     const score = policy.popularity * popularity + policy.affinity * affinity + policy.context * contextual + policy.discovery * (0.7 * novelty + 0.3 * freshness) - repeatPenalty - Math.min(0.6, (skips.get(c.key) || 0) * 0.2);
-    return { ...c, score, exploration: novelty * 0.4 + affinity * 0.2 + popularity * 0.2 + random(c.key, seed) * 0.2, reason: preferred.some(k => c.features.has(k)) ? 'Matches your music preferences' : affinity > 0.2 ? 'Based on your favorite covers' : 'Popular with listeners' };
+    const jitter = random(c.key, seed);
+    return { ...c, score, jitter, exploration: novelty * 0.4 + affinity * 0.2 + popularity * 0.2 + jitter * 0.2, reason: preferred.some(k => c.features.has(k)) ? 'Matches your music preferences' : affinity > 0.2 ? 'Based on your favorite covers' : 'Popular with listeners' };
   });
   const result: typeof ranked = [], counts = new Map<string, number>(), selected = new Set<string>();
   const limit = Math.min(Math.max(0, options.limit ?? 30), ranked.length);
@@ -116,11 +117,16 @@ export function rankMusic(catalog: MusicCandidate[], input: TasteInput, options:
       if (matches.length) available = matches;
     }
     // Soft diversity remains feasible for small language catalogs.
-    available.sort((a, b) => {
-      const value = (c: typeof a) => (explore ? c.exploration : c.score) - (counts.get(c.username) || 0) * 0.18 - (previous === c.username ? 0.2 : 0) + random(c.key, seed) * 0.025;
-      return value(b) - value(a) || engagementCount(b.track) - engagementCount(a.track) || a.key.localeCompare(b.key);
-    });
-    const next = available[0]; if (!next) break;
+    // Only the winner is needed. Re-sorting thousands of songs for each slot
+    // blocked the mobile JS thread on every listening update.
+    let next: typeof ranked[number] | undefined, best = -Infinity;
+    for (const candidate of available) {
+      const value = (explore ? candidate.exploration : candidate.score) - (counts.get(candidate.username) || 0) * 0.18 - (previous === candidate.username ? 0.2 : 0) + candidate.jitter * 0.025;
+      if (!next || value > best || value === best && (engagementCount(candidate.track) > engagementCount(next.track) || engagementCount(candidate.track) === engagementCount(next.track) && candidate.key.localeCompare(next.key) < 0)) {
+        next = candidate; best = value;
+      }
+    }
+    if (!next) break;
     result.push(next); selected.add(next.key); counts.set(next.username, (counts.get(next.username) || 0) + 1);
   }
   return result;

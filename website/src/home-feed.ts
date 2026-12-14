@@ -24,7 +24,7 @@ export function homeFeed(creators: Creator[], preferences: HomePreferences, like
   const hidden = new Set(preferences.hidden || []);
   const top = new Map(creators.map(p => [p.username, [...p.tracks].sort(comparePopularity).slice(0, 15).filter(t => !hidden.has(key(t)))]));
   const artists = creators.filter(p => top.get(p.username)?.length).sort((a, b) =>
-    b.tracks.reduce((n, t) => n + Math.max(0, engagementCount(t)), 0) - a.tracks.reduce((n, t) => n + Math.max(0, engagementCount(t)), 0) || a.username.localeCompare(b.username));
+    (b.discoveryEngagement ?? b.tracks.reduce((n, t) => n + Math.max(0, engagementCount(t)), 0)) - (a.discoveryEngagement ?? a.tracks.reduce((n, t) => n + Math.max(0, engagementCount(t)), 0)) || a.username.localeCompare(b.username));
   const buckets = freshOrder(artists, seed).map((p, i) => freshOrder(top.get(p.username)!, seed + i));
   const pool = Array.from({ length: 15 }, (_, row) => buckets.flatMap(list => list[row] || [])).flat();
   let discovery = pool;

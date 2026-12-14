@@ -88,6 +88,7 @@ export async function ensureHostedCreator(username, dir, state, {
     const items = await provider.api(`datasets/${result.defaultDatasetId}/items?clean=true&limit=2`);
     const raw = items[0];
     if (items.length!==1 || raw?.error || raw.username?.toLowerCase()!==username || raw.isPrivate) throw new Error('The public Instagram profile is unavailable or private.');
+    if (/^[1-9]\d*$/.test(String(raw.id))) state.import.profileUserId=String(raw.id);
     const avatar=await storeAvatar(client,raw,username);
     profile={username,source:'instagram',name:raw.fullName || username,biography:raw.biography || '',avatar,
       followers:new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(raw.followersCount || 0),

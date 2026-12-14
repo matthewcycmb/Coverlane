@@ -16,6 +16,7 @@
       "bundleIdentifier": "com.songify.prototype",
       "appleTeamId": "JBTFJ7JD4R",
       "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true,
         "NSPhotoLibraryAddUsageDescription": "Save the Coverlane song cards you choose to share to your photos.",
         "NSLocalNetworkUsageDescription": "Coverlane connects to your Mac to import and play your playlists.",
         "NSAppTransportSecurity": {
@@ -26,17 +27,55 @@
       "config": {
         "usesNonExemptEncryption": false
       },
-      "buildNumber": "22",
+      "buildNumber": "43",
+      "associatedDomains": [
+        "applinks:coverlane.app"
+      ],
       "usesAppleSignIn": true
     },
     "android": {
       "package": "com.songify.prototype",
-      "predictiveBackGestureEnabled": false
+      "versionCode": 1,
+      "predictiveBackGestureEnabled": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#000000"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "intentFilters": [{
+        "action": "VIEW",
+        "autoVerify": true,
+        "category": ["BROWSABLE", "DEFAULT"],
+        "data": [
+          { "scheme": "https", "host": "coverlane.app", "pathPrefix": "/artist/" },
+          { "scheme": "https", "host": "coverlane.app", "pathPrefix": "/playlist/artist/" },
+          { "scheme": "https", "host": "coverlane.app", "pathPrefix": "/shared/" },
+          { "scheme": "https", "host": "coverlane.app", "path": "/open" }
+        ]
+      }]
     },
     "web": {
       "favicon": "./assets/icon.png"
     },
+    "locales": {
+      "en": "./locales/en.json",
+      "ko": "./locales/ko.json"
+    },
     "plugins": [
+      "./plugins/withAppIcons",
+      "./plugins/withAndroidAppIcons",
+      "./plugins/withAndroidAudioQueue",
+      "./plugins/withAndroidSilentVideo",
+      "./plugins/withAndroidRelease",
       [
         "expo-audio",
         {
@@ -50,7 +89,7 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": false
           }
         }
       ],
@@ -62,7 +101,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a profile photo or banner for your Coverlane profile.",
+          "photosPermission": "Choose cover videos, cover art, profile photos or banners for Coverlane.",
           "cameraPermission": false,
           "microphonePermission": false
         }
@@ -74,20 +113,29 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#111111",
+          "backgroundColor": "#000000",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 132,
+          "resizeMode": "contain",
           "dark": {
-            "backgroundColor": "#111111"
+            "backgroundColor": "#000000",
+            "image": "./assets/splash-icon.png"
           }
         }
       ],
       "./plugins/withResponsiveAudioQueue",
+      "./plugins/withInstagramStoryLink",
       "expo-web-browser",
       "expo-apple-authentication",
       "expo-notifications",
       [
         "expo-localization",
         {
-          "supportsRTL": false
+          "supportsRTL": false,
+          "supportedLocales": [
+            "en",
+            "ko"
+          ]
         }
       ],
       [
@@ -104,7 +152,8 @@
             "com.whatsapp"
           ]
         }
-      ]
+      ],
+      "./plugins/withImageFrameworks"
     ],
     "owner": "matthewasherelols-team",
     "extra": {

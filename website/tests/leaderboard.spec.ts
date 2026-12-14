@@ -11,8 +11,8 @@ const entries = [
   ["unlisted_creator", "Not in this chart", 9999],
 ] as const;
 const catalog = { playlists: entries.map(([username, name, monthlyListeners]) => ({
-  username, name, monthlyListeners, avatar: "/assets/coverlane-mark.png", followers: "10K", creatorPlaylists: [],
-  tracks: [{ id: "1", title: `${name} cover`, artwork: "/assets/coverlane-mark.png", duration: 50, likeCount: 100 }],
+  username, name, monthlyListeners, avatar: "/assets/coverlane-mark-v2.png", followers: "10K", creatorPlaylists: [],
+  tracks: [{ id: "1", title: `${name} cover`, artwork: "/assets/coverlane-mark-v2.png", duration: 50, likeCount: 100 }],
 })) };
 
 async function setup(page: Page, origin: string) {

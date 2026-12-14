@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { fetchCatalog, apiOrigin } from "./render.mjs";
 import { describePage, PRIVATE_ROBOTS } from "./page-meta.mjs";
 import { metadataTags, structuredData, siteIdentity, publicSnapshot, jsonData } from "./seo.mjs";
+import { appLinkMetadata } from './app-links.mjs';
 const root = new URL("../", import.meta.url);
 const escape = (s) =>
   String(s || "").replace(
@@ -13,6 +14,8 @@ const escape = (s) =>
   );
 export function webCatalog(data) {
   return {
+    ...(data.scope ? { scope: data.scope } : {}),
+    ...(data.view === 'home' ? { view: 'home' } : {}),
     playlists: (data.playlists || []).map((p) => ({
       username: p.username,
       name: p.name,
@@ -24,6 +27,7 @@ export function webCatalog(data) {
       followers: p.followers,
       tiktokFollowers: Number.isSafeInteger(p.tiktokFollowers) && p.tiktokFollowers >= 0 ? p.tiktokFollowers : undefined,
       monthlyListeners: p.monthlyListeners || 0,
+      discoveryEngagement: p.discoveryEngagement,
       creatorPlaylists: p.creatorPlaylists || [],
       tracks: (p.tracks || []).map((t) => ({
         id: t.id,
@@ -67,7 +71,7 @@ export async function renderPlayer({
   }
   const data = JSON.stringify({
     catalog: publicCatalog,
-    config: { ...auth, apiOrigin, siteUrl: config.siteUrl },
+    config: { ...auth, apiOrigin, siteUrl: config.siteUrl, appStoreUrl: config.appStoreUrl, installUrl: config.appStoreReleased ? config.appStoreUrl : config.installUrl },
     error,
     streaming,
   }).replace(/</g, "\\u003c");
@@ -75,7 +79,7 @@ export async function renderPlayer({
   const schema = streaming ? siteIdentity(config.siteUrl) : structuredData(page, publicCatalog, config.siteUrl, apiOrigin);
   // Use Safari's standard safe viewport, matching the mobile Spotify reference.
   // Edge-to-edge cover mode makes the bottom inset change with browser chrome.
-  return `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#121212"><meta name="referrer" content="strict-origin-when-cross-origin">${metadataTags(page, config.siteUrl, apiOrigin)}<link rel="icon" type="image/png" sizes="120x120" href="/assets/coverlane-mark.png"><link rel="apple-touch-icon" href="/assets/coverlane-mark.png"><link rel="preconnect" href="${escape(auth.supabaseUrl)}" crossorigin><link rel="preload" href="/assets/fonts/figtree-latin-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/player.css"><link rel="preload" href="/player.js" as="script">${schema ? `<script type="application/ld+json" id="${streaming ? 'site-schema' : 'page-schema'}" data-canonical="${escape(page.canonical)}">${jsonData(schema)}</script>` : ''}${streaming ? '<style>#server-catalog{display:none}</style><noscript><style>#web-player{display:none}#server-catalog{display:block}</style></noscript>' : ''}</head><body><div id="web-player">${publicSnapshot(page, publicCatalog, config.siteUrl, apiOrigin)}</div><script type="application/json" id="web-player-data">${data}</script><script src="/player.js"></script>${streaming ? '' : '</body></html>'}`;
+  return `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#121212"><meta name="referrer" content="strict-origin-when-cross-origin">${metadataTags(page, config.siteUrl, apiOrigin)}${appLinkMetadata(pathname, search, config)}<link rel="icon" type="image/png" sizes="120x120" href="/assets/coverlane-mark-v2.png"><link rel="apple-touch-icon" href="/assets/coverlane-mark-v2.png"><link rel="preconnect" href="${escape(auth.supabaseUrl)}" crossorigin><link rel="preload" href="/assets/fonts/figtree-latin-variable.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/player.css"><link rel="preload" href="/player.js" as="script">${schema ? `<script type="application/ld+json" id="${streaming ? 'site-schema' : 'page-schema'}" data-canonical="${escape(page.canonical)}">${jsonData(schema)}</script>` : ''}${streaming ? '<style>#server-catalog{display:none}</style><noscript><style>#web-player{display:none}#server-catalog{display:block}</style></noscript>' : ''}</head><body><div id="web-player">${publicSnapshot(page, publicCatalog, config.siteUrl, apiOrigin)}</div><script type="application/json" id="web-player-data">${data}</script><script src="/player.js"></script>${streaming ? '' : '</body></html>'}`;
 }
 export async function renderCatalogChunk({ catalog = null, error, search = "" } = {}) {
   const config = JSON.parse(await readFile(new URL("config.json", root), "utf8"));
@@ -91,12 +95,13 @@ export async function renderCatalogChunk({ catalog = null, error, search = "" } 
 export function headers(res, { noindex = false } = {}) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   if (noindex) res.setHeader("X-Robots-Tag", "noindex, follow");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; script-src 'self' https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com; font-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
   );
 }
 export { fetchCatalog };

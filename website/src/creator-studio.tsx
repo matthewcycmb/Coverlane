@@ -82,7 +82,7 @@ function StudioEditor({ username }: { username: string }) {
     {playlist && <PlaylistEditor playlist={playlist} profile={profile} base={base} close={() => setPlaylist(null)} saved={saved} />}
   </>;
 }
-function StudioImage({ file, urls }: { file?: string | null; urls?: Record<string, string> }) { return <img className="studio-image" src={file && urls?.[file] || '/assets/coverlane-mark.png'} alt="" />; }
+function StudioImage({ file, urls }: { file?: string | null; urls?: Record<string, string> }) { return <img className="studio-image" src={file && urls?.[file] || '/assets/coverlane-mark-v2.png'} alt="" />; }
 async function uploadImage(base: string, file: File) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) throw new Error('Choose a JPG, PNG, or WebP image under 20 MB.');
   const url = URL.createObjectURL(file);

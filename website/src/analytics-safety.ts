@@ -1,8 +1,7 @@
-export const analyticsOptOutKey = "coverlane-analytics-opt-out";
+import { anonymousAnalyticsAllowed } from './privacy-consent';
 export function analyticsAllowed() {
   if (location.hostname !== "coverlane.app") return false;
-  if (navigator.doNotTrack === "1" || (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return false;
-  try { return localStorage.getItem(analyticsOptOutKey) !== "1"; } catch { return false; }
+  return anonymousAnalyticsAllowed();
 }
 export function cleanAnalyticsUrl(value: string, referrer = false) {
   if (referrer && (!value || value === "$direct")) return "$direct";
@@ -23,11 +22,11 @@ export function analyticsRoute(value = location.href) {
   const parts = url.pathname.split("/").filter(Boolean);
   return { $current_url: url.href, $pathname: url.pathname, page_type: parts[0] || "home", creator: parts[0] === "artist" ? parts[1] : parts[0] === "playlist" && parts[1] === "artist" ? parts[2] : undefined };
 }
-export function recordingAllowed(value = location.href) {
-  const url = new URL(value, location.origin), first = url.pathname.split("/")[1];
-  return ["", "artist", "mix", "playlist", "leaderboard", "privacy", "terms", "support", "copyright"].includes(first)
-    && !(first === "playlist" && !url.pathname.startsWith("/playlist/artist/"))
-    && !["code", "access_token", "refresh_token", "token", "authFlow", "returnTo"].some(key => url.searchParams.has(key));
+export function analyticsPageKey(value: string) {
+  const url = new URL(value, location.origin);
+  // This key stays in memory; private destinations remain distinct even though
+  // the event payload redacts them. Tracking parameters do not add extra views.
+  return JSON.stringify([url.pathname.replace(/\/$/, '') || '/', url.searchParams.get('view') === 'songs', url.searchParams.get('playlist')]);
 }
 
 // Apply to SDK-generated metadata too: URLs can otherwise contain OAuth codes,

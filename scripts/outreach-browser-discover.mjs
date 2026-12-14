@@ -21,7 +21,7 @@ await withOutreachLock('.data/outreach/.browser-discovery',()=>withOutreachLock(
  const save=()=>{fs.writeFileSync(`${dir}/browser-discovery.pending.json`,JSON.stringify(receipt,null,2),{mode:0o600});fs.renameSync(`${dir}/browser-discovery.pending.json`,`${dir}/browser-discovery.json`);};
  let currentCode;
  try{
-  const found=await browser.discover(username,count=>{receipt.discovered=count;receipt.reels=[...browser.discoveredMedia.values()];save();console.log(JSON.stringify({username,discovered:count,cached:receipt.reels.length}));},{minimumLikes:0});
+  const found=await browser.discover(username,count=>{receipt.discovered=count;receipt.reels=[...browser.discoveredMedia.values()];save();console.log(JSON.stringify({username,discovered:count,cached:receipt.reels.length}));},{minimumLikes:0,profileUserId:state.import?.profileUserId});
   receipt.profile=found;
   const expected=new Set(found.codes),known=new Set(receipt.reels.map(r=>r.code));
   for(const media of browser.discoveredMedia.values())if(expected.has(media.code)&&!known.has(media.code)){receipt.reels.push(media);known.add(media.code);}

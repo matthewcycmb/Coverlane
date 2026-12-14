@@ -20,6 +20,7 @@ export function discoveryTracks(creators: Playlist[], seed: number): Track[] {
       .sort(comparePopularity)
       .slice(0, RECOMMENDATIONS_PER_CREATOR)
       .map(track => ({ ...track, creatorUsername: creator.username }));
-  }).sort((a, b) => hash(`${a.creatorUsername}:${a.id}`, seed) - hash(`${b.creatorUsername}:${b.id}`, seed)
-    || `${a.creatorUsername}:${a.id}`.localeCompare(`${b.creatorUsername}:${b.id}`));
+  }).map(track => ({ track, key: `${track.creatorUsername}:${track.id}`, order: hash(`${track.creatorUsername}:${track.id}`, seed) }))
+    .sort((a, b) => a.order - b.order || a.key.localeCompare(b.key))
+    .map(item => item.track);
 }

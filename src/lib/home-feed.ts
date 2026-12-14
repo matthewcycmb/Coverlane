@@ -26,9 +26,16 @@ function freshOrder<T>(items: T[], seed: number): T[] {
 
 // Home still recommends only each creator's top fifteen. The visible shelf and
 // continuous playback queue share the same order and creator-qualified IDs.
+const homePools = new WeakMap<Playlist[], { ranked: Track[]; session?: number; ordered?: Track[] }>();
 export function trendingTracks(creators: Playlist[], session?: number): Track[] {
-  const ranked = discoveryTracks(creators, 0).sort(comparePopularity);
+  let cached = homePools.get(creators);
+  if (!cached) {
+    cached = { ranked: discoveryTracks(creators, 0).sort(comparePopularity) };
+    homePools.set(creators, cached);
+  }
+  const { ranked } = cached;
   if (session === undefined) return ranked;
+  if (cached.session === session && cached.ordered) return cached.ordered;
   const groups = new Map<string, Track[]>();
   for (const track of ranked) {
     const group = groups.get(track.creatorUsername!) || [];
@@ -39,6 +46,7 @@ export function trendingTracks(creators: Playlist[], session?: number): Track[] 
   for (let row = 0; buckets.some(bucket => row < bucket.length); row++) {
     for (const bucket of buckets) if (bucket[row]) result.push(bucket[row]);
   }
+  cached.session = session; cached.ordered = result;
   return result;
 }
 

@@ -2,9 +2,9 @@ import { test, expect } from "@playwright/test";
 import { renderPlayer, webCatalog } from "../lib/player.mjs";
 import { mockPreviews, finishGuestPreview } from "./preview-fixture";
 
-const artist = { username: "playlist_design", name: "Acoustic artist", avatar: "/assets/coverlane-mark.png", followers: "55.5K", monthlyListeners: 8,
+const artist = { username: "playlist_design", name: "Acoustic artist", avatar: "/assets/coverlane-mark-v2.png", followers: "55.5K", monthlyListeners: 8,
   creatorPlaylists: [{ id: "curated", name: "Evening covers", trackIds: ["2", "1"] }],
-  tracks: [1, 2, 3].map(n => ({ id: String(n), title: `Guitar song ${n}`, duration: 65, likeCount: 200000 - n, artwork: "/assets/coverlane-mark.png", color: "#786b54" })),
+  tracks: [1, 2, 3].map(n => ({ id: String(n), title: `Guitar song ${n}`, duration: 65, likeCount: 200000 - n, artwork: "/assets/coverlane-mark-v2.png", color: "#786b54" })),
 };
 const catalog = { playlists: [artist] };
 test.beforeEach(async ({ page, baseURL }) => {

@@ -276,17 +276,42 @@ function patchFailedEngine(source) {
 }
 
 function patchCanonicalIdentity(source) {
-  if (source.includes('// Coverlane: isolate prepared source fields.')) return source;
+  if (source.includes('// Coverlane: isolate prepared source fields.')) return patchQueueCompletion(source);
   const from = '    var resolved = source\n    resolved.uri = url\n    return resolved';
   if (!source.includes(from)) throw new Error('Review prepared source identity before upgrading expo-audio.');
-  return source.replace(from, `    // Coverlane: isolate prepared source fields. Expo Record's @Field is a
+  return patchQueueCompletion(source.replace(from, `    // Coverlane: isolate prepared source fields. Expo Record's @Field is a
     // class: copying AudioSource shares its URI wrapper and mutates the queue.
     // Keep canonical identity stable for UI/video selection and URL recovery.
     var resolved = AudioSource()
     resolved.uri = url
     resolved.headers = source.headers
     resolved.name = source.name
-    return resolved`);
+    return resolved`));
+}
+
+function patchQueueCompletion(source) {
+  if (source.includes('// Coverlane: never reuse an exhausted item.')) return source;
+  const replace = (from, to) => {
+    if (!source.includes(from)) throw new Error('Review completed queue handling before upgrading expo-audio: ' + from.slice(0, 65));
+    source = source.replace(from, to);
+  };
+  replace('      if let ready = playerItems[i], ready !== ref.currentItem, ready.status != .failed { items[i] = ready }', `      // Coverlane: never reuse an exhausted item. AVFoundation keeps a drained
+      // item readyToPlay at its end time; reinserting it immediately ends again.
+      if let ready = playerItems[i], ready !== ref.currentItem, ready.status != .failed,
+         ready.currentTime().seconds == 0 { items[i] = ready }`);
+  replace('    let d = ref.currentItem?.duration.seconds ?? 0.0', `    let item = ref.currentItem ?? (completed && validIndex(currentTrackIndex) ? playerItems[currentTrackIndex] : nil)
+    let d = item?.duration.seconds ?? 0.0`);
+  replace('    ref.currentItem?.currentTime().seconds ?? 0.0', '    completed ? duration : (ref.currentItem?.currentTime().seconds ?? 0.0)');
+  replace('    ref.isBuffering(isPlaying: isPlaying)', '    !completed && ref.isBuffering(isPlaying: isPlaying)');
+  replace(`    } else if loopMode == .all && !sources.isEmpty {
+      skipTo(index: 0)
+    }`, `    } else if !sources.isEmpty {
+      let restartCompletedQueue = completed
+      skipTo(index: 0)
+      if restartCompletedQueue { play(at: currentRate) }
+    }`);
+  replace('      self.updateStatus(with: ["currentTime": time.seconds])', '      self.updateStatus(with: ["currentTime": self.currentTime])');
+  return source;
 }
 
 function patchModule(source) {

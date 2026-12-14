@@ -11,6 +11,8 @@
 !/website/api
 !/website/lib
 !/website/src
+!/website/shared
+!/website/public
 /website/scripts/*
 !/website/scripts/build.mjs
 !/website/app.js

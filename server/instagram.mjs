@@ -228,7 +228,8 @@ export class InstagramBrowser {
       page = await this.evaluate(readBrowserConnection, username, 'posts', String(userId), page.next);
     }
   }
-  async discover(username, onProgress, { incremental = false, savedCodes = [], minimumLikes = 0 } = {}) {
+  async discover(username, onProgress, { incremental = false, savedCodes = [], minimumLikes = 0, profileUserId } = {}) {
+    if (profileUserId !== undefined && !/^[1-9]\d*$/.test(String(profileUserId))) throw new Error('Invalid verified Instagram profile ID.');
     // Loading the Reels route initializes its Relay query and includes Reels the
     // creator removed from the profile grid. The grid remains a partial fallback.
     await this.command('navigate', { url: `https://www.instagram.com/${username}/reels/`, newTab: true, group_title: `Coverlane · @${username}` });
@@ -254,14 +255,17 @@ export class InstagramBrowser {
       // current query IDs. Requests and session credentials stay in the browser.
       const posts = await this.evaluate(readBrowserConnection, username, 'posts', null, null);
       if (posts?.stop) throw Object.assign(new Error(posts.error), { stopImport: true });
-      if (posts?.userId) {
+      // A creator can hide every Reel from their Posts grid. Such an empty
+      // connection has no author record, so reuse the public profile lookup ID.
+      const userId = posts?.userId || profileUserId;
+      if (userId) {
         const finish = async result => {
           onProgress(found.size);
-          await this.cacheProfileMedia(username, posts, posts.userId, [...found], { savedCodes, likeCounts, minimumLikes, maxPages: incremental ? 2 : 250 });
+          await this.cacheProfileMedia(username, posts, userId, [...found], { savedCodes, likeCounts, minimumLikes, maxPages: incremental ? 2 : 250 });
           for (const [code, viewCount] of Object.entries(viewCounts)) { const media = this.discoveredMedia.get(`${username}:${code}`); if (media) media.viewCount = viewCount; }
           return result;
         };
-        let page = await this.evaluate(readBrowserConnection, username, 'reels', String(posts.userId), null);
+        let page = await this.evaluate(readBrowserConnection, username, 'reels', String(userId), null);
         if (page?.stop) throw Object.assign(new Error(page.error), { stopImport: true });
         const kind = page?.codes ? 'reels' : 'posts';
         if (kind === 'posts') page = posts;
@@ -274,7 +278,7 @@ export class InstagramBrowser {
           // The Reels connection can already include usable media, including
           // videos hidden from the profile grid. Validate and reuse that data
           // before falling back to extra grid or individual-Reel requests.
-          await this.cacheProfileMedia(username, page, posts.userId, page.codes,
+          await this.cacheProfileMedia(username, page, userId, page.codes,
             { savedCodes, likeCounts, minimumLikes, maxPages: 1 });
           onProgress(found.size);
           if (incremental && batch >= 1) return finish({ codes: [...found], artwork, likeCounts, viewCounts, name: page.name || profile.name, avatar: page.avatar || profile.avatar, profile: profile.profile, complete: true, note: 'Checked the latest Reels; older saved songs were kept.' });
@@ -283,7 +287,7 @@ export class InstagramBrowser {
           if (!page.next || cursors.has(page.next) || found.size >= 5000) break;
           cursors.add(page.next);
           await delay(850, undefined, { signal: this.signal });
-          page = await this.evaluate(readBrowserConnection, username, kind, String(posts.userId), page.next);
+          page = await this.evaluate(readBrowserConnection, username, kind, String(userId), page.next);
           if (page?.stop) throw Object.assign(new Error(page.error), { stopImport: true });
         }
         if (found.size) return finish({ codes: [...found], artwork, likeCounts, viewCounts, name: profile.name, avatar: profile.avatar, profile: profile.profile, complete: false, note: 'Instagram stopped pagination before the full list could be confirmed. Import again to retry.' });
@@ -304,7 +308,7 @@ export class InstagramBrowser {
       }
     }
     if (!profile) throw new Error(lastError || 'Instagram did not load this profile. Try opening it in your browser first.');
-    if (profile.empty) throw new Error('This profile has no public Reels to import.');
+    if (profile.empty) throw new Error('The Posts grid is empty and the Reels list could not be verified. Refresh the public profile identity before resuming.');
     profileFallback = true;
     let complete = false;
     for (let pass = 0; pass < 160; pass++) {

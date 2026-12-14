@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n';
 import { ISLAND_DOCK_HEIGHT } from '../lib/islandcn';
 import { SongCover } from '../components/SongCover';
 import { ArtworkScope } from '../components/ArtworkScope';
@@ -16,6 +17,7 @@ import { useMotionValue } from '../lib/motion';
 import { currentEntryArtwork } from '../lib/catalog';
 
 export default function SearchScreen() {
+  const { t } = useI18n();
   const { colors, s } = useTheme();
   const styles = useThemeStyles(makeStyles);
   const { creator } = useLocalSearchParams<{ creator?: string }>();
@@ -59,33 +61,33 @@ export default function SearchScreen() {
       <Animated.View pointerEvents={active ? 'none' : 'auto'} accessibilityElementsHidden={active} importantForAccessibility={active ? 'no-hide-descendants' : 'auto'} style={{ width: activation.interpolate({ inputRange: [0, 1], outputRange: [42, 0] }), opacity: activation.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), overflow: 'hidden' }}><ProfileButton /></Animated.View>
       <GlassSurface interactive={false} style={styles.field}>
         <Animated.View style={{ width: activation.interpolate({ inputRange: [0, 1], outputRange: [31, 0] }), opacity: activation.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), overflow: 'hidden' }}><Icon name="search-outline" size={22} /></Animated.View>
-        <TextInput ref={input} accessibilityLabel="Search your music" placeholder={creator ? `Search @${creator}` : 'What do you want to listen to?'} placeholderTextColor="#b3b3b3" value={query} onChangeText={setQuery} onFocus={() => setActive(true)} autoFocus={false} autoCorrect={false} autoCapitalize="none" returnKeyType="search" clearButtonMode="never" onSubmitEditing={() => {
+        <TextInput ref={input} accessibilityLabel={t("Search your music")} placeholder={creator ? t('Search @{username}', { username: creator }) : t('What do you want to listen to?')} placeholderTextColor="#b3b3b3" value={query} onChangeText={setQuery} onFocus={() => setActive(true)} autoFocus={false} autoCorrect={false} autoCapitalize="none" returnKeyType="search" clearButtonMode="never" onSubmitEditing={() => {
           if (needle) rememberSearch({ key: `query:${needle}`, kind: 'query', title: query.trim() });
           input.current?.blur(); Keyboard.dismiss();
         }} style={styles.input} />
-        {!!query && <IconButton name="close-circle" label="Clear search" size={18} glass={false} onPress={() => setQuery('')} style={{ width: 30, height: 36 }} />}
+        {!!query && <IconButton name="close-circle" label={t("Clear search")} size={18} glass={false} onPress={() => setQuery('')} style={{ width: 30, height: 36 }} />}
       </GlassSurface>
-      <Animated.View pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active} importantForAccessibility={active ? 'auto' : 'no-hide-descendants'} style={{ width: activation.interpolate({ inputRange: [0, 1], outputRange: [0, 70] }), opacity: activation, overflow: 'hidden' }}><Pressable accessibilityRole="button" accessibilityLabel="Cancel search" onPress={() => { Keyboard.dismiss(); input.current?.blur(); setActive(false); setQuery(''); }} style={{ paddingLeft: 8, width: 70 }}><GlassSurface style={{ height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.text, fontSize: 14 }}>Cancel</Text></GlassSurface></Pressable></Animated.View>
+      <Animated.View pointerEvents={active ? 'auto' : 'none'} accessibilityElementsHidden={!active} importantForAccessibility={active ? 'auto' : 'no-hide-descendants'} style={{ width: activation.interpolate({ inputRange: [0, 1], outputRange: [0, 70] }), opacity: activation, overflow: 'hidden' }}><Pressable accessibilityRole="button" accessibilityLabel={t("Cancel search")} onPress={() => { Keyboard.dismiss(); input.current?.blur(); setActive(false); setQuery(''); }} style={{ paddingLeft: 8, width: 70 }}><GlassSurface style={{ height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.text, fontSize: 14 }}>{t("Cancel")}</Text></GlassSurface></Pressable></Animated.View>
     </View>
-    {!!creator && <Pressable accessibilityRole="button" accessibilityLabel="Search all creators" onPress={() => router.setParams({ creator: '' })} style={[s.row, { gap: 8, paddingHorizontal: 16, paddingVertical: 8 }]}><Text style={s.body}>@{creator}</Text><Icon name="close" size={18} /></Pressable>}
+    {!!creator && <Pressable accessibilityRole="button" accessibilityLabel={t("Search all creators")} onPress={() => router.setParams({ creator: '' })} style={[s.row, { gap: 8, paddingHorizontal: 16, paddingVertical: 8 }]}><Text style={s.body}>@{creator}</Text><Icon name="close" size={18} /></Pressable>}
     <FlatList testID="search-results" data={needle ? songs.slice(0, 100) : []} keyExtractor={({ track, playlist }) => `${playlist.username}-${track.id}`} initialNumToRender={4} maxToRenderPerBatch={4} windowSize={3} showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flex: 1 }} contentContainerStyle={[s.content, { paddingBottom: 180, flexGrow: 1 }]} ListHeaderComponentStyle={!needle && active && !recent.length ? { flex: 1 } : undefined} ListHeaderComponent={<>
-      {!needle ? !active ? null : !recent.length ? <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingBottom: 30, gap: 12 }}><Text style={{ color: colors.text, fontSize: 25, fontWeight: '700', textAlign: 'center' }}>Play what you love</Text><Text style={{ color: colors.text, fontSize: 15, lineHeight: 22, textAlign: 'center', maxWidth: 300 }}>Search for artists, songs, and playlists.</Text></View> : <>
-        <Text style={styles.heading}>Recent searches</Text>
+      {!needle ? !active ? null : !recent.length ? <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingBottom: 30, gap: 12 }}><Text style={{ color: colors.text, fontSize: 25, fontWeight: '700', textAlign: 'center' }}>{t("Play what you love")}</Text><Text style={{ color: colors.text, fontSize: 15, lineHeight: 22, textAlign: 'center', maxWidth: 300 }}>{t("Search for artists, songs, and playlists.")}</Text></View> : <>
+        <Text style={styles.heading}>{t("Recent searches")}</Text>
         {recent.map(entry => <View key={entry.key} style={styles.row}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Recent ${entry.title}`} onPress={() => chooseRecent(entry)} style={styles.result}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("Recent {title}", { title: entry.title })} onPress={() => chooseRecent(entry)} style={styles.result}>
             {entry.kind === 'query' ? <View style={styles.queryIcon}><Icon name="time-outline" size={23} /></View> : <Artwork file={currentEntryArtwork(library.playlists, entry)} size={48} style={{ borderRadius: entry.kind === 'artist' ? 24 : 4 }} />}
-            <View style={{ flex: 1, gap: 4 }}><Text numberOfLines={1} style={styles.title}>{entry.title}</Text>{entry.kind !== 'query' && <Text numberOfLines={1} style={styles.subtitle}>{entry.kind === 'song' ? `Song · ${entry.subtitle}` : 'Artist'}</Text>}</View>
+            <View style={{ flex: 1, gap: 4 }}><Text numberOfLines={1} style={styles.title}>{entry.title}</Text>{entry.kind !== 'query' && <Text numberOfLines={1} style={styles.subtitle}>{entry.kind === 'song' ? t('Song · {name}', { name: entry.subtitle || '' }) : t('Artist')}</Text>}</View>
           </Pressable>
-          <IconButton name="close" label={`Remove recent ${entry.title}`} glass={false} size={20} color={colors.muted} onPress={() => removeSearch(entry.key)} />
+          <IconButton name="close" label={t("Remove recent {title}", { title: entry.title })} glass={false} size={20} color={colors.muted} onPress={() => removeSearch(entry.key)} />
         </View>)}
-        {recent.length ? <Pressable accessibilityRole="button" accessibilityLabel="Clear recent searches" onPress={clearSearches} style={styles.clear}><Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>Clear recent searches</Text></Pressable> : <Text style={[s.body, { marginTop: 8 }]}>The songs and creators you search for will appear here.</Text>}
+        {recent.length ? <Pressable accessibilityRole="button" accessibilityLabel={t("Clear recent searches")} onPress={clearSearches} style={styles.clear}><Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>{t("Clear recent searches")}</Text></Pressable> : <Text style={[s.body, { marginTop: 8 }]}>{t("The songs and creators you search for will appear here.")}</Text>}
       </> : <>
-        {!!creators.length && <Text style={styles.heading}>Artists</Text>}
-        {creators.map(p => <Pressable accessibilityRole="button" accessibilityLabel={`View artist ${p.username}`} key={p.username} onPress={() => openArtist(p)} style={[styles.result, { paddingVertical: 8 }]}><Artwork file={p.avatar} size={48} style={{ borderRadius: 24 }} /><View style={{ flex: 1, gap: 4 }}><Text style={styles.title}>{p.name}</Text><Text style={styles.subtitle}>Artist · @{p.username}</Text></View></Pressable>)}
-        {!!songs.length && <Text style={styles.heading}>Songs</Text>}
-        {!songs.length && !creators.length && <Text style={[s.body, { marginTop: 24 }]}>No matches for “{query}”.</Text>}
+        {!!creators.length && <Text style={styles.heading}>{t("Artists")}</Text>}
+        {creators.map(p => <Pressable accessibilityRole="button" accessibilityLabel={t("View artist {name}", { name: p.username })} key={p.username} onPress={() => openArtist(p)} style={[styles.result, { paddingVertical: 8 }]}><Artwork file={p.avatar} size={48} style={{ borderRadius: 24 }} /><View style={{ flex: 1, gap: 4 }}><Text style={styles.title}>{p.name}</Text><Text style={styles.subtitle}>{t("Artist · @{username}", { username: p.username })}</Text></View></Pressable>)}
+        {!!songs.length && <Text style={styles.heading}>{t("Songs")}</Text>}
+        {!songs.length && !creators.length && <Text style={[s.body, { marginTop: 24 }]}>{t("No matches for “{query}”.", { query })}</Text>}
       </>}
-    </>} renderItem={({ item: { track, playlist }, index }) => <Pressable accessibilityRole="button" accessibilityLabel={`Play search result ${track.title}`} onPress={() => playSong(playlist, track)} style={[styles.result, { flex: undefined, paddingVertical: 8 }]}><SongCover track={track} artworkPriority={index < 3 ? 'high' : 'normal'} size={48} style={{ borderRadius: 4 }} /><View style={{ flex: 1, gap: 4 }}><Text style={[styles.title, player.track?.id === track.id && { color: colors.accent }]} numberOfLines={1}>{track.title}</Text><Text numberOfLines={1} style={styles.subtitle}>Song · {playlist.name}</Text></View></Pressable>} />
+    </>} renderItem={({ item: { track, playlist }, index }) => <Pressable accessibilityRole="button" accessibilityLabel={t("Play search result {title}", { title: track.title })} onPress={() => playSong(playlist, track)} style={[styles.result, { flex: undefined, paddingVertical: 8 }]}><SongCover track={track} artworkPriority={index < 3 ? 'high' : 'normal'} size={48} style={{ borderRadius: 4 }} /><View style={{ flex: 1, gap: 4 }}><Text style={[styles.title, player.track?.id === track.id && { color: colors.accent }]} numberOfLines={1}>{track.title}</Text><Text numberOfLines={1} style={styles.subtitle}>{t("Song · {name}", { name: playlist.name })}</Text></View></Pressable>} />
   </KeyboardAvoidingView></SafeAreaView></ArtworkScope>;
 }
 const makeStyles = (colors: ThemeColors) => StyleSheet.create({

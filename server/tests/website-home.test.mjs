@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { homeFeed } from '../../website/src/home-feed.ts';
+import { createHandler } from '../../supabase/functions/songify/handler.mjs';
+import { webCatalog } from '../../website/lib/player.mjs';
 
 const artist = (username, theme) => ({ username, name: username, avatar: `${username}.jpg`, biography: theme, tracks: Array.from({ length: 20 }, (_, i) => ({ id: String(i), username, artist: username, title: `${theme} ${i}`, artwork: `${i}.jpg`, duration: 30, likeCount: 1000 + i })) });
 const creators = [artist('guitar-a', 'acoustic guitar'), artist('guitar-b', 'acoustic guitar'), artist('dj-a', 'house remix mashup'), artist('rock-a', 'rock guitar')];
@@ -31,4 +33,14 @@ test('web Home rotates by session, falls back to liked artists and never invents
   assert.equal(one.covers.length, 0);
   assert.notEqual(key(one.discovery[0]), key(two.discovery[0]));
   assert.deepEqual(one, homeFeed(creators, { sounds: ['piano'] }, ['dj-a/19'], [], 1));
+});
+
+test('the compact homepage preserves discovery ordering and mixes from the full catalog', async () => {
+  const source = [...creators, { ...artist('many-songs', 'guitar'), tracks: Array.from({ length: 80 }, (_, i) => ({ id: String(i), username: 'many-songs', title: `Guitar ${i}`, duration: 30, likeCount: 1000 })) }];
+  const handler = createHandler({ rpc: async () => source.map(p => ({ ...p, tracks: p.tracks.map(t => ({ ...t, publication: { status: 'published' } })) })), storage: {} });
+  const read = async query => webCatalog(await (await handler(new Request(`https://test/api/web-library${query}`))).json()).playlists.map(p => ({ ...p, tracks: p.tracks.map(t => ({ ...t, username: p.username, artist: p.name })) }));
+  const original = homeFeed(await read(''), {}, [], [], 3), small = homeFeed(await read('?view=home'), {}, [], [], 3);
+  assert.deepEqual(small.artists.map(p => p.username), original.artists.map(p => p.username));
+  assert.deepEqual(small.discovery.map(key), original.discovery.map(key));
+  assert.deepEqual(small.mixes, original.mixes);
 });

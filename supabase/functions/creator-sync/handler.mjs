@@ -1,3 +1,4 @@
+import { meetsDurationMinimum, withCreatorPolicy } from '../_shared/catalog.mjs';
 const ACTIONS = new Set(['health', 'claim', 'heartbeat', 'reserve', 'provider-started', 'observe', 'job-complete', 'ready', 'upload', 'publish', 'candidate-failed', 'duration-excluded', 'finish', 'failed']);
 const reply = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 async function sameSecret(actual, expected) {
@@ -21,7 +22,7 @@ export function createSyncHandler({ token, rpc, signUpload }) {
       if (action === 'observe' && (!Array.isArray(payload.reels) || payload.reels.length > 50)) return reply({ error: 'Invalid batch' }, 400);
       if (action === 'publish') {
         const track = payload.track;
-        if (!track || !Number.isFinite(track.duration) || track.duration < 20 || track.duration > 14400 || !Number.isSafeInteger(track.bytes) || track.bytes <= 0) return reply({ error: 'Invalid media' }, 400);
+        if (!track || !meetsDurationMinimum(withCreatorPolicy(track, payload.username)) || track.duration > 14400 || !Number.isSafeInteger(track.bytes) || track.bytes <= 0) return reply({ error: 'Invalid media' }, 400);
         // The database supplies ownership, URLs, filenames, likes and publication state.
         payload.track = { id: payload.code, duration: track.duration, bytes: track.bytes,
           color: /^#[\da-f]{6}$/i.test(track.color || '') ? track.color : '#4a4646', artworkSource: 'video-frame-v1' };

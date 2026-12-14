@@ -1,5 +1,7 @@
 # Coverlane copyright and privacy launch notes
 
+Historical November 29 review. See [the December 7 implementation review](legal-implementation.md) for the current account/privacy controls, template adaptation, verification and unresolved licensing work. Several prototype descriptions below have since changed.
+
 Prepared November 29, 2026. These are implementation findings and a starting point for a British Columbia lawyer with music-licensing and privacy experience. The new policies are original Coverlane documents, not copied SoundCloud terms and not a legal clearance or an assurance of immunity from claims.
 
 ## Confirmed operator and scope

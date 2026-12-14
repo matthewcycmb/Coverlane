@@ -5,22 +5,21 @@ import vm from 'node:vm';
 import ts from 'typescript';
 
 // Run the real launch component with separate native-animation and JS clocks.
-// A stalled catalog/render must not prevent the native opacity reaching zero.
+// Account readiness gates the reveal; catalog/render work cannot stall its fade.
 function harness() {
   const hooks = [], effects = [], running = [], callbacks = []; let cursor = 0, now = 0, hideCount = 0;
   let resolveMotion, rejectMotion;
   const motion = new Promise((resolve, reject) => { resolveMotion = resolve; rejectMotion = reject; });
+  const node = read => ({ read, interpolate: ({ inputRange, outputRange }) => node(() => {
+    const value = read();
+    let i = 0; while (i < inputRange.length - 2 && value > inputRange[i + 1]) i++;
+    const f = Math.max(0, Math.min(1, (value - inputRange[i]) / (inputRange[i + 1] - inputRange[i])));
+    return outputRange[i] + f * (outputRange[i + 1] - outputRange[i]);
+  }) });
   class Value {
     constructor(value) { this.value = value; }
     setValue(value) { this.value = value; }
-    interpolate({ inputRange, outputRange }) {
-      return { read: () => {
-        const value = this.value;
-        let i = 0; while (i < inputRange.length - 2 && value > inputRange[i + 1]) i++;
-        const f = Math.max(0, Math.min(1, (value - inputRange[i]) / (inputRange[i + 1] - inputRange[i])));
-        return outputRange[i] + f * (outputRange[i + 1] - outputRange[i]);
-      } };
-    }
+    interpolate(config) { return node(() => this.value).interpolate(config); }
   }
   const timing = (value, config) => {
     const item = { value, config, started: false, stopped: false };
@@ -43,12 +42,15 @@ function harness() {
   const react = { useState: state, useRef: value => state(() => ({ current: value }))[0], useEffect: effect, useLayoutEffect: effect,
     useCallback: (fn, deps) => { const i = cursor++; if (!(i in hooks) || deps.some((dep, index) => dep !== hooks[i].deps[index])) hooks[i] = { fn, deps }; return hooks[i].fn; } };
   const animated = { Value, View: 'AnimatedView', timing,
+    add: (a, b) => node(() => (a.read?.() ?? a.value) + (b.read?.() ?? b.value)),
     delay: duration => timing(new Value(0), { duration, toValue: 0, useNativeDriver: false }),
     sequence: steps => {
       let index = 0; return { start(callback) { const next = result => { if (result.finished && ++index < steps.length) steps[index].start(next); else callback?.(result); }; steps[0].start(next); }, stop() { steps[index]?.stop(); } };
     },
   };
   const modules = {
+    '../lib/i18n': { useI18n: () => ({ t: message => message }) },
+    './AppLogo': { AppLogo: 'AppLogo' },
     react, 'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
     'react-native': { Animated: animated, AccessibilityInfo: { isReduceMotionEnabled: () => motion },
       Easing: { linear: x => x, cubic: x => x ** 3, out: fn => x => 1 - fn(1 - x), inOut: fn => x => x < 0.5 ? fn(x * 2) / 2 : 1 - fn((1 - x) * 2) / 2 },
@@ -58,7 +60,7 @@ function harness() {
   const output = ts.transpileModule(fs.readFileSync('src/components/OpeningFade.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const exports = {};
   vm.runInNewContext(output, { exports, require: name => { if (name.includes('assets/')) return 1; if (!(name in modules)) throw new Error(`Unmocked ${name}`); return modules[name]; } });
-  const render = () => { cursor = 0; const tree = exports.OpeningFade(); while (effects.length) effects.shift()(); return tree; };
+  const render = (ready = true) => { cursor = 0; const tree = exports.OpeningFade({ ready }); while (effects.length) effects.shift()(); return tree; };
   const advanceNative = ms => {
     now += ms;
     for (const item of running) {
@@ -77,7 +79,7 @@ test('opening starts on layout even if the accessibility query never resolves', 
   const h = harness(), tree = h.render(); tree.props.onLayout();
   assert.equal(h.hideCount(), 1);
   assert.equal(h.running.length, 1, 'An unresolved accessibility promise cannot keep the logo on screen');
-  assert.ok(h.running[0].config.duration <= 700);
+  assert.ok(h.running[0].config.duration <= 180, 'A ready screen must not wait behind a fixed logo hold');
   h.cleanup();
 });
 
@@ -92,7 +94,7 @@ test('opening disappears on the native clock while JavaScript callbacks are bloc
 
 test('repeat layout and unrelated renders do not restart the launch animation', async () => {
   const h = harness(), tree = h.render(); tree.props.onLayout();
-  h.resolveMotion(false); await Promise.resolve(); h.advanceNative(450);
+  h.resolveMotion(false); await Promise.resolve(); h.advanceNative(80);
   const before = h.opacity(tree);
   h.render().props.onLayout(); h.render().props.onLayout();
   assert.equal(h.running.length, 1); assert.equal(h.hideCount(), 1);
@@ -110,4 +112,23 @@ test('failed accessibility lookup does not leave the opening stuck', async () =>
   const h = harness(), tree = h.render(); tree.props.onLayout();
   h.rejectMotion(new Error('Accessibility bridge unavailable')); await Promise.resolve(); await Promise.resolve();
   h.advanceNative(700); assert.equal(h.opacity(tree), 0); h.cleanup();
+});
+
+test('slow account restoration keeps the logo opaque, then reveals on the native clock', () => {
+  const h = harness(), tree = h.render(false); tree.props.onLayout();
+  h.advanceNative(2500); h.flushJS();
+  assert.equal(h.opacity(tree), 1, 'No connection screen or blank frame during account restoration');
+  assert.ok(h.render(false));
+  h.render(true); h.advanceNative(80);
+  assert.equal(h.opacity(tree), .5);
+  h.advanceNative(80);
+  assert.equal(h.opacity(tree), 0, 'The final reveal does not depend on a JS completion callback');
+  h.flushJS(); assert.equal(h.render(true), null); h.cleanup();
+});
+
+test('Reduce Motion waits for the account and then reveals immediately', async () => {
+  const h = harness(), tree = h.render(false); tree.props.onLayout();
+  h.resolveMotion(true); await Promise.resolve();
+  assert.equal(h.opacity(tree), 1); assert.ok(h.render(false));
+  h.render(true); assert.equal(h.opacity(tree), 0); assert.equal(h.render(true), null); h.cleanup();
 });

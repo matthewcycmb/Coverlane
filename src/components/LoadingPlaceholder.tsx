@@ -1,10 +1,12 @@
+import { useI18n } from '../lib/i18n';
 import { View } from 'react-native';
 import { useTheme } from './ui';
 
 export function LoadingPlaceholder({ kind = 'rows', height = 460, coverSize = 210 }: { kind?: 'home' | 'playlist' | 'rows' | 'shelf' | 'artists'; height?: number; coverSize?: number }) {
+  const { t } = useI18n();
   const { colors } = useTheme();
   const block = { backgroundColor: colors.card, borderRadius: 4 };
-  return <View accessibilityRole="progressbar" accessibilityLabel="Loading music" testID="music-placeholder" style={{ gap: 18, paddingTop: kind === 'rows' || kind === 'playlist' ? 12 : 0, overflow: 'hidden' }}>
+  return <View accessibilityRole="progressbar" accessibilityLabel={t("Loading music")} testID="music-placeholder" style={{ gap: 18, paddingTop: kind === 'rows' || kind === 'playlist' ? 12 : 0, overflow: 'hidden' }}>
     {kind === 'home' ? <View style={{ ...block, height, borderRadius: 24, padding: 16, justifyContent: 'space-between', alignItems: 'center' }}>
       <View style={{ backgroundColor: colors.elevated, height: 12, width: '55%', alignSelf: 'flex-start', borderRadius: 3 }} />
       <View style={{ backgroundColor: colors.elevated, width: coverSize, height: coverSize, borderRadius: 8 }} />

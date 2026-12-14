@@ -3,6 +3,7 @@ import { webRequest } from "./client";
 import { trackKey, type Track } from "./types";
 import { track } from "./analytics";
 import { listenerVisitorId } from "./listeners";
+import { AudioPreload } from "./audio-preload";
 type Source = { audio: string; video: string | null; expiresAt: number; receipt?: string };
 type State = {
   track: Track | null;
@@ -46,6 +47,8 @@ export class Playback {
   private shuffled: string[] = [];
   private history: Track[] = [];
   private listenReceipt?: string;
+  private preload = new AudioPreload();
+  private activeBlob?: string;
   onStarted?: (track: Track, receipt?: string) => void;
   onPreviewEnded?: (track: Track) => void;
   state: State = {
@@ -81,6 +84,7 @@ export class Playback {
       if (!this.sourceReady || !this.wanted) return;
       this.update({ loading: false, playing: true, error: "" });
       this.mediaState();
+      this.prepareNext();
     });
     this.audio.addEventListener("pause", () => {
       if (!this.audio.paused) return;
@@ -154,6 +158,13 @@ export class Playback {
   prepare(t: Track) {
     return this.source(t).then(() => {}, () => {});
   }
+  private prepareNext() {
+    if (!this.sourceReady || !this.state.playing) return;
+    const next = this.upNext()[0] || (this.state.repeat === "all" ? this.state.queue[0] : undefined);
+    if (next && this.state.track && trackKey(next) !== trackKey(this.state.track)) {
+      this.preload.warm(this.sourceKey(next), () => this.source(next));
+    } else this.preload.clear();
+  }
   private sourceKey(t: Track) { return `${this.state.preview ? "preview" : "full"}:${trackKey(t)}`; }
   setPreview(preview: boolean) {
     if (preview === this.state.preview) return;
@@ -221,11 +232,12 @@ export class Playback {
       this.loadingSource = false;
       this.listenReceipt = src.receipt;
       this.audio.preload = "auto";
-      this.audio.src = src.audio;
+      const previousBlob = this.activeBlob;
+      this.activeBlob = this.preload.take(this.sourceKey(t), src);
+      this.audio.src = this.activeBlob || src.audio;
+      if (previousBlob) URL.revokeObjectURL(previousBlob);
       this.sourceReady = true;
       this.update({ video: src.video });
-      const next = this.upNext()[0];
-      if (next && !this.state.preview) this.source(next).catch(() => {});
       if (this.wanted) await this.playCurrent();
     } catch (error) {
       if (serial !== this.serial) return;
@@ -294,6 +306,7 @@ export class Playback {
     this.shuffled = [];
     this.update({ shuffle: enabled });
     if (enabled) this.makeShuffle();
+    this.prepareNext();
   }
   private makeShuffle() {
     const current = this.state.track ? trackKey(this.state.track) : "";
@@ -315,6 +328,7 @@ export class Playback {
             ? "one"
             : "off",
     });
+    this.prepareNext();
   }
   upNext() {
     if (this.state.shuffle) {
@@ -386,6 +400,7 @@ export class Playback {
     queue.splice(i + 1, 0, t);
     this.update({ queue });
     if (this.state.shuffle) this.shuffled.unshift(trackKey(t));
+    this.prepareNext();
   }
   remove(index: number) {
     if (
@@ -394,6 +409,7 @@ export class Playback {
     )
       return;
     this.update({ queue: this.state.queue.filter((_, i) => i !== index) });
+    this.prepareNext();
   }
   reset() {
     ++this.serial;
@@ -405,6 +421,9 @@ export class Playback {
     this.audio.pause();
     this.audio.removeAttribute("src");
     this.audio.load();
+    this.preload.clear();
+    if (this.activeBlob) URL.revokeObjectURL(this.activeBlob);
+    this.activeBlob = undefined;
     this.urls.clear();
     this.pending.clear();
     this.shuffled = [];

@@ -1,4 +1,5 @@
 import { createHandler } from './handler.mjs';
+import { createCatalogRpc } from './rpc.mjs';
 
 const base = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -33,10 +34,5 @@ const storage = {
 };
 Deno.serve(createHandler({
   adminToken: Deno.env.get('SONGIFY_ADMIN_TOKEN'), storage,
-  rpc: async (action: string, actor: string | null = null, payload: Record<string, unknown> = {}) => {
-    if (action === 'revoke') await call('/rest/v1/rpc/cl_creator_access', { method: 'POST', body: JSON.stringify({ action: 'revoke', payload: { username: actor } }) });
-    return action === 'media-candidates'
-      ? call('/rest/v1/rpc/sf_media_candidates', { method: 'POST', body: JSON.stringify({ asset: payload.file, owner_name: actor }) })
-      : call('/rest/v1/rpc/sf_api', { method: 'POST', body: JSON.stringify({ action, actor, payload }) });
-  },
+  rpc: createCatalogRpc(call),
 }));

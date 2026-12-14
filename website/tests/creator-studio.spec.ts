@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { renderPlayer, webCatalog } from '../lib/player.mjs';
 
 async function fixture(context: BrowserContext, origin: string, admin = false) {
-  const profile:any = { username:'studio_artist',name:'Studio artist',biography:'Original bio',avatar:'/assets/coverlane-mark.png',banner:null,monthlyListeners:1,creatorPlaylists:[],tracks:[
-    {id:'one',title:'First song',duration:30,likeCount:2000,artwork:'/assets/coverlane-mark.png',publication:{status:'published'}},
-    {id:'two',title:'Second song',duration:35,likeCount:2500,artwork:'/assets/coverlane-mark.png',publication:{status:'published'}},
+  const profile:any = { username:'studio_artist',name:'Studio artist',biography:'Original bio',avatar:'/assets/coverlane-mark-v2.png',banner:null,monthlyListeners:1,creatorPlaylists:[],tracks:[
+    {id:'one',title:'First song',duration:30,likeCount:2000,artwork:'/assets/coverlane-mark-v2.png',publication:{status:'published'}},
+    {id:'two',title:'Second song',duration:35,likeCount:2500,artwork:'/assets/coverlane-mark-v2.png',publication:{status:'published'}},
   ]};
   const requests:{operation:string;body:any}[]=[];let revoked=false; const grants:any[]=[];
   const user={id:'11111111-2222-4333-8444-555555555555',aud:'authenticated',role:'authenticated',email:'studio-qa@example.invalid',email_confirmed_at:'2026-12-02',app_metadata:{provider:'email'},user_metadata:{display_name:'Studio QA'},created_at:'2026-12-02'};
@@ -66,7 +66,7 @@ test('creator edits profile, newline bio, images and playlist name; public view 
   await page.getByLabel('Creator name',{exact:true}).fill('Artist edited');
   await page.getByLabel('Bio',{exact:true}).fill('Line one\nContact: artist@example.com');
   await page.getByLabel('Main playlist name',{exact:true}).fill('My favorites');
-  await page.getByLabel('Profile photo',{exact:true}).setInputFiles('website/assets/coverlane-mark.png');
+  await page.getByLabel('Profile photo',{exact:true}).setInputFiles('website/assets/coverlane-mark-v2.png');
   await page.getByRole('button',{name:'Save profile'}).click();
   await expect.poll(()=>f.profile.name).toBe('Artist edited');
   expect(f.profile.biography).toBe('Line one\nContact: artist@example.com');expect(f.profile.avatar).toBe('owner-studio_artist-qa.jpg');

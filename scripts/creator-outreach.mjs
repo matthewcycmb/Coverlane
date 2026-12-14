@@ -5,7 +5,7 @@ import { OUTREACH_SENDER, OUTREACH_VERSION, publicContacts, selectCover, compose
 import { ensureHostedCreator, verifyPublicCreator } from '../server/outreach-hosted.mjs';
 
 const [command,input,...args]=process.argv.slice(2);
-const allowed=['prepare','prepare-profile','status','attach','payload','begin-draft','record-draft','reconcile'];
+const allowed=['prepare','prepare-profile','status','attach','compose-manual','payload','begin-draft','record-draft','reconcile'];
 if(!allowed.includes(command)||!input) {
   console.log('npm run outreach -- prepare <instagram-profile>\nnpm run outreach -- prepare-profile <instagram-profile>\nnpm run outreach -- status <profile>\nnpm run outreach -- attach <profile> <preview.png> [playlist.png]\nnpm run outreach -- payload <profile>\nnpm run outreach -- begin-draft <profile> <gmail-duplicate-check.json>\nnpm run outreach -- record-draft <profile> <verified-gmail-receipt.json>');
   process.exit(command?1:0);
@@ -51,7 +51,19 @@ await withOutreachLock(dir,async()=>{
         if(path.resolve(file)!==destination) await copyFile(file,destination);
         attachments.push({path:destination,sha256:digest(bytes),bytes:bytes.length,filename:path.basename(destination)});
       }
-      state.attachments=attachments;state.message=composeOutreach({name:state.name,username,coverUrl:state.cover.url,attachmentCount:attachments.length});
+      state.attachments=attachments;state.version=OUTREACH_VERSION;
+      state.draftPreferences={...state.draftPreferences,manualAttachments:false};
+      state.message=composeOutreach({name:state.name,greetingName:state.greetingName,artistType:state.artistType,attachmentCount:attachments.length});
+      state.stage='ready_to_draft';await save();
+      await writeFile(path.join(dir,'email.txt'),state.message.text,{mode:0o600});
+      await writeFile(path.join(dir,'email.html'),state.message.html,{mode:0o600});
+    } else if(command==='compose-manual') {
+      if(!state.verification||!state.contact||state.draft||state.draftIntent) throw new Error('Prepare and resolve contact information before composing a draft.');
+      if(args.length!==1||!args[0].trim()) throw new Error('Provide the creator’s verified name for the greeting.');
+      state.greetingName=args[0].replace(/[\r\n]+/g,' ').trim();
+      state.attachments=[];state.version=OUTREACH_VERSION;
+      state.draftPreferences={...state.draftPreferences,manualAttachments:true,recordedAt:new Date().toISOString()};
+      state.message=composeOutreach({name:state.greetingName,greetingName:state.greetingName,artistType:state.artistType,attachmentCount:0,manualAttachments:true});
       state.stage='ready_to_draft';await save();
       await writeFile(path.join(dir,'email.txt'),state.message.text,{mode:0o600});
       await writeFile(path.join(dir,'email.html'),state.message.html,{mode:0o600});
@@ -74,7 +86,7 @@ await withOutreachLock(dir,async()=>{
     } else if(command==='record-draft') {
       const receipt=JSON.parse(await readFile(args[0],'utf8'));
       if(!state.draftIntent) throw new Error('No pending draft exists.');
-      if(receipt.account!==OUTREACH_SENDER||receipt.to!==state.contact.email||receipt.subject!==state.message.subject||!receipt.id||!receipt.messageId||receipt.bodyHash!==digest(state.message.text)||!receipt.isDraft||receipt.isSent||!receipt.attachments?.length||state.attachments.some(f=>!receipt.attachments.some(a=>a.filename===f.filename&&a.bytes===f.bytes))) throw new Error('Gmail read-back did not match the expected unsent message and attachments.');
+      if(receipt.account!==OUTREACH_SENDER||receipt.to!==state.contact.email||receipt.subject!==state.message.subject||!receipt.id||!receipt.messageId||receipt.bodyHash!==digest(state.message.text)||!receipt.isDraft||receipt.isSent||!Array.isArray(receipt.attachments)||receipt.attachments.length!==state.attachments.length||(!state.attachments.length&&state.draftPreferences?.manualAttachments!==true)||state.attachments.some(f=>!receipt.attachments.some(a=>a.filename===f.filename&&a.bytes===f.bytes))) throw new Error('Gmail read-back did not match the expected unsent message and attachments.');
       state.draft={...receipt,verifiedAt:new Date().toISOString()};delete state.draftIntent;delete state.error;state.stage='drafted';await save();
     }
     console.log(JSON.stringify({username,stage:state.stage,name:state.name,contact:state.contact?.email,contactCandidates:state.contacts,tracks:state.verification?.tracks,preview:state.verification?.profileUrl,cover:state.cover,attachments:state.attachments?.map(f=>f.filename),draft:state.draft?.id,error:state.error,directory:dir},null,2));

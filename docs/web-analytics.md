@@ -1,69 +1,91 @@
 # Coverlane website analytics
 
-PostHog organization: **Coverlane**. Project: **Coverlane Web**, ID `785781`, US cloud, America/Vancouver reporting timezone.
+Project: **Coverlane Web**, ID `785781`, US PostHog cloud, reporting timezone America/Vancouver.
 
-- [Web overview dashboard](https://us.posthog.com/project/785781/dashboard/2447728)
-- [Session recordings](https://us.posthog.com/project/785781/replay)
-- [Traffic analysis](https://us.posthog.com/project/785781/web)
+- [Website traffic dashboard](https://us.posthog.com/project/785781/dashboard/2447728)
+- [Web analytics explorer](https://us.posthog.com/project/785781/web)
 
-The dashboard tracks unique visitors, visits, page views, daily visitors, returning visitors, traffic sources, countries, devices, top pages, popular creators, audio starts, playback failures and play-start latency. Funnels measure visit → playback within one hour, and completed preview → signup prompt → authentication started → authentication completed within 24 hours. Completed authentication includes both new and existing accounts; an email confirmation request is a separate event, not proof of a new account. Cross-browser handoffs can create a separate anonymous journey until identification.
+## Current collection — December 14, 2026
 
-Data begins at deployment; past traffic cannot be reconstructed. Visitors mean distinct browser IDs merged with account UUIDs after sign-in, not a guaranteed count of individual people. Opt-outs, blockers and bot filters affect totals. New retention cohorts need time to mature. Test events (`is_test=true`) are excluded from the dashboard.
+Production deployment: `dpl_Ck4cWdJJyqzePKptL6LBHejMSSjv`, aliased to https://coverlane.app.
 
-## Implementation
+Pageviews run automatically, without a consent popup or an opt-in prerequisite. PostHog uses `cookieless_mode: 'always'`, memory-only persistence, and `person_profiles: 'never'`. Project `cookieless_server_hash_mode` is enabled (2). No account ID is sent and no new session recordings are made. Old PostHog cookies/storage are cleared without touching sign-in or library storage.
 
-`website/src/analytics.ts` queues bounded commands and loads `analytics.js` after the first paint. The PostHog SDK is outside `player.js`. Missing configuration, blocked requests and SDK failures do not block loading, authentication or playback. `POSTHOG_PROJECT_TOKEN` is the public ingestion token; `POSTHOG_HOST=https://us.i.posthog.com`. Set both in Vercel production; `.env.local` is gitignored and excluded from deployment. Never put a personal PostHog API key in a website bundle.
+A landing is queued before React/player rendering in `website/src/main.tsx`. The SDK loads asynchronously immediately, rather than waiting for requestAnimationFrame (which can stall in hidden tabs). Pageviews send immediately instead of waiting for the regular event batch.
 
-Manual pageviews follow SPA navigation, excluding search text, OAuth parameters and private playlist/share IDs. One `playback_started` is emitted per selected audio source after `audio.play()` resolves; pause/resume does not inflate it. Completion and failure events are separate. Library save/follow/create events occur after successful database responses. Server catalog errors use the Node SDK with a bounded flush after the HTTP response, and do not count as visits.
+The route observer counts subsequent SPA navigation. Reloads and back/forward-cache returns also count. Re-renders, unchanged privacy preferences and tracking-only query changes do not add views. Different private playlists count separately, but their identifiers stay only in the in-memory deduplication key; URLs sent to PostHog are redacted.
 
-## Public monthly listeners
+Saved refusals, the privacy-page opt-out, Do Not Track and Global Privacy Control remain respected. Local/preview domains, bot filtering, blockers, disabled JavaScript and network failures can prevent capture. Do not promise 100% of human visits. SDK opt-out methods are ignored in cookieless always mode, so Coverlane enforces its own check before loading and in `before_send`.
 
-Creator profiles use the operational Supabase `sf_listeners` counter, independently of optional PostHog collection. A successful `audio.play()` sends the server-issued song/browser receipt to `web-player/listen`. Page visits, media preparation, next-song prefetch, canceled playback and failed playback do not count. Guest previews and signed-in playback from profiles, playlists and discovery all count. The original mobile counter and authenticated website counter share the same account hash; existing records are preserved.
+The Privacy choices footer control opens a permanent setting at [/privacy/#analytics](https://coverlane.app/privacy/#analytics); it never opens a popup. The privacy/cookie notices were updated December 14 without changing the terms acceptance version.
 
-The rolling total is the number of unique listener hashes with a play in the last 30 days, not the number of clicks or songs. Signed-in accounts deduplicate across devices. Guest browsers retain a random local UUID; their recent rows merge into the verified account when they next listen signed in. The alias also prevents a pending guest request or subsequent signout from recreating a duplicate. Different accounts on a shared browser remain separate. Unidentified visitors on multiple browsers, cleared storage and private browsing can represent the same person more than once; this is not a guaranteed count of humans.
+## Dashboard definitions
 
-`cl_record_web_listener` and `cl_web_listener_count` are service-only RPCs. The edge verifies the account token, a one-hour HMAC media receipt, current publication eligibility and an IP rate limit. It never trusts a client-supplied account ID. Public responses contain only the aggregate and its observation time. The profile updates after a listen is acknowledged, every 30 seconds while visible, and on return to the tab; older poll responses cannot overwrite newer counts. Recording failure retries once without blocking audio. Both listener activity and inactive guest/account aliases expire after 30 days, with hourly cleanup. PostHog's optional visitors/plays may differ because of opt-outs, blockers, bot filtering and different windows.
+There are 16 insights. Auto refresh while on page is enabled in the connected browser at the shortest offered interval (15 minutes); the Refresh button requests an update sooner. Top counters:
 
-Regression checks: `server/tests/web-listeners.test.mjs`, `website/tests/monthly-listeners.spec.ts` (Chrome and WebKit), and `node scripts/test-web-monthly-listeners-db.mjs --deployed` (transactional QA with rollback).
+- **[Pageviews + estimate](https://us.posthog.com/project/785781/insights/j4Fsmvnl)** totals recorded pageviews plus the selected share of the 4,100 estimated missing pageviews. The standalone card opens on the last 30 days. On the dashboard it follows the dashboard date range.
+- **Creator profile views:** those pageviews where `page_type = artist`; insight `15476584`.
+- **Visits (sessions):** distinct PostHog sessions with a pageview.
+- **Visitor identities (estimated):** distinct analytics identities, not a census of people.
 
-The production rollout passed 14 Chrome monthly-listener cases and 27 WebKit listener/preview/playback cases (one desktop-only exclusion of a mobile dock test). Backend playback/import/listener checks passed 25 tests; the existing optional AAC-generation integration case was skipped. Lint, app/website typechecks and the production build passed. `scripts/verify-live-monthly-listeners.mjs` passed 18 checks against the deployed edge/database, including simultaneous repeated acknowledgements, guest/signup merging, cross-device account deduplication, expiry/renewal, publication changes and access denial. The script removed its temporary creator, listener account, listener rows and aliases. Production `sf_listeners` rows were preserved.
+All insights filter to `app=coverlane_web`, `environment=production`, `$host=coverlane.app`, exclude `is_test=true`, and apply the existing internal/test-account filter. Percentage comparisons were removed across the collection change.
 
-Production deployment `dpl_HmCb8khAQXibe6A91yQ5qB4afLp9` is aliased to `https://coverlane.app`. Fresh Chrome mobile and desktop checks confirmed the displayed profile total matches the live endpoint with optional analytics disabled and no page errors. Automated WebKit requests to the production domain hit Vercel's Security Checkpoint, so Safari-engine verification used the local test suite; no physical iPhone verification is claimed. Non-sensitive check results and screenshots are in `.data/listeners/`.
+Cookieless server identifiers rotate daily. They may group people sharing network/browser characteristics; multi-day visitor totals are not unique people. Cross-day retention is therefore replaced by daily pageviews. The country card is replaced by pageviews by collection method because cookieless mode does not collect geography. Referrer/device cards count pageviews, and conversion funnels are explicitly labelled estimates.
 
-## Recording and privacy
+A playback start counts only after audio actually begins; pause/resume does not add another start. Sign-in completion requires successful authenticated access, not merely requesting a confirmation email.
 
-Session replay reconstructs public-page interactions; it does not record the visitor's device screen outside Coverlane. All form inputs are masked. Audio/video, private library shortcuts, profile identity controls, sidebars and dialogs are blocked or masked. Authentication, search, private library/account, shared playlists and creator/admin editing routes do not record. Recording stops before SPA navigation into these screens. Unknown routes default to no recording. Console/network payload recording is disabled, and snapshot page URLs are sanitized. Recordings retain for 30 days. IP anonymization is enabled in PostHog. No email, password, listener display name, private playlist title or search text is intentionally included in events.
+## Historical collection gap and recovery audit
 
-The privacy page explains analytics and has a per-browser opt-out. Do Not Track and Global Privacy Control also disable it. Local and preview hosts do not collect analytics. For deliberate live verification set `localStorage.setItem('coverlane-analytics-test','1')` before refreshing; this marks real interactions as test traffic. Remove the key after verification if this browser should count normally.
+The December 7 privacy change made analytics opt-in-only; removing its automatic popup left new visitors unmeasured. Before the December 14 fix, the last-seven-days dashboard reconciled exactly with its stored data: **768 pageviews, 293 sessions, 230 visitor identities**. These are recorded totals, not the actual total traffic.
 
-Browser tests intercept analytics ingestion and use a test-only bot-filter override; production preserves PostHog bot filtering. They verify actual SDK events, once-only playback starts, preview completion, URL sanitization, private-route recorder shutdown, opt-out and playback when analytics is blocked.
+Recorded daily pageviews fell from 705 on December 7 to 43 on December 8 and then single digits. The dashboard prominently marks December 7–14 as an incomplete measurement period; zero events must not be interpreted as zero traffic.
 
-Public artwork uses five-minute Storage URLs on the live page. Before sending
-recordings, `analytics-replay.ts` rewrites image attributes to the existing public
-media route, including compressed full snapshots and incremental mutations. The
-route rechecks publication and signs a fresh URL when a replay is viewed. Live
-image loading still uses the prepared URLs. Older recordings keep their original
-expired URLs; this change applies to recordings captured after deployment.
+Recovery checks:
 
-The visit-to-first-play funnel includes an intermediate `playback_requested`
-step to distinguish browsing without playback from a failed playback attempt.
-Authentication returns restore the selected song paused and ready for a user tap;
-they do not count as playback requests. Playback requests, starts and failures
-continue to be recorded for actual playback attempts.
+- A raw project-wide query found no extra pageviews excluded by the app/domain/environment dashboard filters.
+- All 178 recorded page-leave events and all 2,818 recorded playback starts in the affected pre-fix interval already had a corresponding recorded pageview ID. They provide no additional missing pageviews to restore.
+- Vercel Web Analytics showed zero visitors/pageviews and an SDK setup prompt for the missing period. Enabling the Vercel feature had not supplied an independent pageview dataset.
+- Hosting/CDN request counts include assets, bots and retries; they are not interchangeable with browser pageviews.
 
-## Production verification, December 2, 2026
+No historical events were deleted, fabricated or backfilled from estimates. No reliable source of additional historical pageviews was found. Private API snapshots, before/after dashboard definitions and verification evidence are stored in gitignored `.data/posthog-audit-dec14/`; do not publish this directory because it contains authenticated diagnostic material.
 
-Coverlane Web project **785781** lives in the separate **Coverlane** organization.
-The primary dashboard is https://us.posthog.com/project/785781/dashboard/2447728
-and session recordings are at https://us.posthog.com/project/785781/replay.
-All 15 dashboard queries executed successfully. Real pageviews and real browser
-recordings arrived after deployment; recording retention is 30 days. Recording
-console logs and network performance capture are disabled in both SDK and project
-settings. `/creator` and `/creator/access`, including all nested editor routes, are
-excluded by the recording route allowlist and have an extra `data-private` block.
+### Estimated traffic during the gap
 
-The browser tests verify emitted `$snapshot` events using the real PostHog recorder,
-not just the recording-enabled flag. Test transport is intercepted; fake events and
-form inputs are never sent to production. A separate browser check confirms playback
-works when analytics is blocked. Internal verification visits carry `is_test=true`
-and are excluded from the dashboard.
+The original model suggests **about 3,400 missed pageviews** (rough range 2,600–4,100). About 2,300 of those views were on creator profiles. The same method suggests about 1,100 missed sessions. One person can start multiple sessions.
+
+Matthew chose the upper estimate of **4,100** for the top-left Pageviews + estimate card (insight 14955530, tile 16719958). The 105 observed views during the gap bring the estimated total for those hours to 4,205. Only that card includes the adjustment. Daily pageviews, breakdowns, creator profiles, sessions, visitors and funnels still use recorded events.
+
+The card calculates the adjustment in PostHog SQL without ingesting events. Allocate 4,205 across the affected hours in proportion to the filtered Vercel counts below, subtract each project day's recorded views during the gap, and distribute rounding remainders to keep the total at 4,100. The additions for December 7 through 14 in project time are 244, 869, 665, 416, 488, 521, 561 and 336 respectively. For partial days, the card spreads each addition evenly across the affected hours. Only the share within the selected window contributes. Use this card for sitewide totals. Filters that exclude recorded production views suppress the adjustment, but when there are no recorded views to filter, the model cannot tell which segment the missing traffic belongs to.
+
+The production domain switched to opt-in measurement at 23:45 UTC on December 7 and to cookieless measurement at 15:23 UTC on December 14. PostHog recorded 105 pageviews, 75 creator profile views and 44 sessions within that interval. The earlier 768 figure above includes traffic before the switch on December 7.
+
+Vercel Observability provides a proxy for browser loads. Count production GET requests to `coverlane.app/player.js` with HTTP 200 or 304 and `coverlane.app` as the referring host. Exclude requests with a bot category or a prefetch flag. Sum hourly buckets and prorate the five-minute buckets at both deployment boundaries. This gives approximately 1,646 qualifying requests during the gap. A player load can support multiple pageviews.
+
+| Full UTC day in 2026 | Filtered player requests | Recorded pageviews | Creator profile views | Sessions |
+| --- | ---: | ---: | ---: | ---: |
+| Dec 3 | 242 | 410 | 288 | 159 |
+| Dec 4 | 217 | 391 | 264 | 130 |
+| Dec 5 | 900 | 2,224 | 1,382 | 657 |
+| Dec 6 | 1,263 | 3,178 | 2,251 | 1,009 |
+
+For each metric, average the four daily ratios to player requests, giving each day equal weight so the weekend spike does not dominate. Multiply by the estimated requests in the gap, subtract the observed count and round to hundreds. For pageviews, 2.12 views per request implies about 3,500 total views including the 105 recorded. Applying the lowest and highest daily ratios (1.69–2.52) and rounding the limits outward gives the range above. It shows how much the result varies with the day chosen. Browsing habits, browser caching, test traffic and undetected bots can move the actual total outside that range.
+
+## Verification
+
+- 28 final mobile/desktop Chrome analytics checks passed, including no-consent first visits, exact navigation/reload counts, no animation frames, no persistent identifiers, URL redaction, legacy-identifier cleanup, preserved sign-in, opt-out/signals, and playback with analytics blocked.
+- Four Chrome legal-page checks passed for the updated notices, links, layout and JavaScript-disabled accessibility.
+- Root lint/typecheck and website lint/typecheck passed.
+- Production creator-profile landings and a reload each emitted exactly one `$pageview` with the correct profile path, cookieless marker and project token; PostHog returned HTTP 200. QA visits were flagged `is_test=true`, and the browser's original preference was restored afterward.
+- New non-test cookieless traffic and playback were independently observed in PostHog. All saved dashboard queries ran successfully; the new creator counter was checked against production data.
+- Production bundles match the tested local build apart from esbuild's local-only leading `"use strict";` directive.
+- The installed Playwright WebKit executable is unavailable, so Safari automation did not run. No Safari or physical-iPhone verification is claimed.
+
+## Operations
+
+`POSTHOG_PROJECT_TOKEN` is the public ingestion token; `POSTHOG_HOST=https://us.i.posthog.com`. Keep secret/personal API keys out of browser bundles. Keep server-side cookieless ingestion enabled before deploying SDK cookieless mode.
+
+For intentional live QA, set `localStorage.setItem('coverlane-analytics-test','1')` before loading the page, and restore its previous value afterward. Automated tests intercept ingestion and use a test-only bot-filter override; production preserves bot filtering.
+
+Creator monthly-listener totals use the separate operational Supabase counter. Its existing persistent listener measurement still requires the legacy explicit optional-analytics choice; automatic cookieless pageviews do not grant that permission. Changing website traffic collection does not change those service counters.
+
+Historical session recordings remain available only for their existing retention period. New collection does not create recordings, identify signed-in users, or capture input text.

@@ -2,19 +2,22 @@ import { coverStyleId } from './cover-styles.ts';
 
 type Progress = { step?: string; completed_at?: string | null; artists?: string[]; sounds?: string[] };
 type Selections = { artists: string[]; sounds: string[] };
-const selectionSteps = ['artists', 'styles', 'languages', 'playlist', 'playlist-name', 'playlist-songs', 'loading', 'ready', 'playlist-view', 'complete'];
+const selectionSteps = ['artists', 'styles', 'playlist', 'playlist-name', 'playlist-songs', 'loading', 'ready', 'playlist-view', 'theme', 'app-icon', 'complete'];
 const authenticatedSteps = ['birthday', 'gender', 'name', 'notifications', ...selectionSteps.filter(s => s !== 'complete')];
+// Preserve interrupted onboarding from builds that included the language picker.
+const currentStep = (step = '') => step === 'languages' ? 'playlist' : step;
 
 // Metadata from Google/Apple (or an old account) is not a completed onboarding gate.
 export function onboardingDestination(progress: Progress | null) {
   if (progress?.completed_at) return null;
-  return authenticatedSteps.includes(progress?.step || '') ? progress!.step! : 'birthday';
+  const step = currentStep(progress?.step);
+  return authenticatedSteps.includes(step) ? step : 'birthday';
 }
 
 export function resumedSelections(progress: Progress | null): Selections {
   // Resetting to birthday starts a new preference pass. A legitimately interrupted
   // artist/cover/playlist screen still restores the choices the listener made.
-  if (!selectionSteps.includes(progress?.step || '')) return { artists: [], sounds: [] };
+  if (!selectionSteps.includes(currentStep(progress?.step))) return { artists: [], sounds: [] };
   return { artists: [...new Set(progress?.artists || [])], sounds: [...new Set((progress?.sounds || []).map(coverStyleId))] };
 }
 

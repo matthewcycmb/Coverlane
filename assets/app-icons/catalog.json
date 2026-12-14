@@ -1,0 +1,8 @@
+[
+  { "id": "dark", "name": "Graphite", "color": "#000000", "ink": "#ffffff", "nativeName": null, "legacyNativeNames": ["CoverlaneGraphite"], "file": "assets/icon.png" },
+  { "id": "sky", "name": "Sky", "color": "#7eb0ee", "ink": "#000000", "nativeName": "CoverlaneSky", "file": "assets/app-icons/sky.png" },
+  { "id": "cream", "name": "Cream", "color": "#f2ecd9", "ink": "#29261e", "nativeName": "CoverlaneCream", "file": "assets/app-icons/cream.png" },
+  { "id": "coral", "name": "Coral", "color": "#f9bda6", "ink": "#39211c", "nativeName": "CoverlaneCoral", "file": "assets/app-icons/coral.png" },
+  { "id": "rose", "name": "Rose", "color": "#e9b1cb", "ink": "#36202d", "nativeName": "CoverlaneRose", "file": "assets/app-icons/rose.png" },
+  { "id": "lavender", "name": "Lavender", "color": "#cbb7f0", "ink": "#2e2343", "nativeName": "CoverlaneLavender", "file": "assets/app-icons/lavender.png" }
+]

@@ -3,8 +3,8 @@ import { test, expect } from "@playwright/test";
 
 test("TikTok and Instagram followers are distinct and fit the profile", async ({ page, baseURL, isMobile }) => {
   const { renderPlayer, webCatalog } = await import("../lib/player.mjs");
-  const artist = { username: "followers_fixture", name: "Follower fixture", avatar: "/assets/coverlane-mark.png", followers: "30.4K", tiktokFollowers: 116600,
-    monthlyListeners: 7, creatorPlaylists: [], tracks: [{ id: "one", title: "A song", artwork: "/assets/coverlane-mark.png", duration: 30, likeCount: 2000 }] };
+  const artist = { username: "followers_fixture", name: "Follower fixture", avatar: "/assets/coverlane-mark-v2.png", followers: "30.4K", tiktokFollowers: 116600,
+    monthlyListeners: 7, creatorPlaylists: [], tracks: [{ id: "one", title: "A song", artwork: "/assets/coverlane-mark-v2.png", duration: 30, likeCount: 2000 }] };
   const catalog = { playlists: [artist] };
   await page.route("**/api/catalog", route => route.fulfill({ json: webCatalog(catalog) }));
   await page.route(`${baseURL}/artist/followers_fixture/`, async route => route.fulfill({ contentType: "text/html", body: await renderPlayer({ catalog, artist }) }));
@@ -72,9 +72,9 @@ test("Popular opens the full artist queue and the complete catalog stays availab
   test.skip(!isMobile, "Full-catalog shortcut is part of the mobile profile");
   const { renderPlayer, webCatalog } = await import("../lib/player.mjs");
   const artist = {
-    username: "profile_layout_fixture", name: "Profile layout fixture", avatar: "/assets/coverlane-mark.png",
+    username: "profile_layout_fixture", name: "Profile layout fixture", avatar: "/assets/coverlane-mark-v2.png",
     followers: "83.8K", monthlyListeners: 5, creatorPlaylists: [],
-    tracks: Array.from({ length: 61 }, (_, i) => ({ id: String(i), title: `Song ${String(i + 1).padStart(2, "0")}`, likeCount: 20001 - i, duration: 30, artwork: "/assets/coverlane-mark.png" })),
+    tracks: Array.from({ length: 61 }, (_, i) => ({ id: String(i), title: `Song ${String(i + 1).padStart(2, "0")}`, likeCount: 20001 - i, duration: 30, artwork: "/assets/coverlane-mark-v2.png" })),
   };
   const catalog = { playlists: [artist] };
   const streams: string[] = [];

@@ -19,7 +19,7 @@ test('public Reels with separate audio and video produce playable audio, silent 
     assert.deepEqual(data.streams.map(s=>s.codec_type),[type]);
   }
   const art=JSON.parse(await run('ffprobe',['-v','error','-show_entries','stream=width,height','-of','json',path.join(dir,result.artwork)]));
-  assert.equal(art.streams[0].width,600); assert.equal(art.streams[0].height,600);
+  assert.equal(art.streams[0].width,160); assert.equal(art.streams[0].height,160);
   assert.ok(!(await readdir(dir)).some(file=>file.endsWith('.tmp')||file.includes('.pending')));
   await assert.rejects(extractTrack({...media,code:'NoAudio12',audioUrl:null},dir,undefined,{downloadVideo:(_url,file)=>copyFile(video,file)}),/ffmpeg/);
 });

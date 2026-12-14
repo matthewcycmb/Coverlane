@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n';
 import { Animated, Easing, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -8,6 +9,7 @@ import { nativeAnimation, useMotionValue } from '../lib/motion';
 
 /** One motion owner: the panel translates, the full-screen dim layer only fades. */
 export function Sheet({ visible, title, onClose, onDismiss, children }: { visible: boolean; title: string; onClose: () => void; onDismiss?: () => void; children: ReactNode }) {
+  const { t } = useI18n();
   const styles = useThemeStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { reduceMotion } = usePreferences();
@@ -67,7 +69,7 @@ export function Sheet({ visible, title, onClose, onDismiss, children }: { visibl
   const travel = panelHeight ? panelHeight + 16 : height;
   return <Modal visible={mounted} transparent animationType="none" presentationStyle="overFullScreen" onRequestClose={onClose} onDismiss={() => latest.current.onDismiss?.()} statusBarTranslucent navigationBarTranslucent onShow={() => setShown(true)}>
     <View style={styles.overlay}>
-      <Animated.View testID="menu-backdrop" style={[StyleSheet.absoluteFill, { backgroundColor: '#0008', opacity: offset.interpolate({ inputRange: [0, Math.max(1, travel)], outputRange: [1, 0], extrapolate: 'clamp' }) }]}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss menu" onPress={onClose} style={StyleSheet.absoluteFill} /></Animated.View>
+      <Animated.View testID="menu-backdrop" style={[StyleSheet.absoluteFill, { backgroundColor: '#0008', opacity: offset.interpolate({ inputRange: [0, Math.max(1, travel)], outputRange: [1, 0], extrapolate: 'clamp' }) }]}><Pressable accessibilityRole="button" accessibilityLabel={t("Dismiss menu")} onPress={onClose} style={StyleSheet.absoluteFill} /></Animated.View>
       <Animated.View {...pan.panHandlers} testID="menu-panel" accessibilityViewIsModal onAccessibilityEscape={onClose} onLayout={event => {
         const measured = event.nativeEvent.layout.height;
         if (!panelHeight) { offset.setValue(measured + 16); position.current = measured + 16; }
@@ -76,7 +78,7 @@ export function Sheet({ visible, title, onClose, onDismiss, children }: { visibl
       <GlassSurface interactive={false} style={[styles.sheet, { paddingBottom: Math.max(0, insets.bottom - 8) }]}>
         <View onTouchStart={() => { canDrag.current = true; }} style={{ paddingTop: 10, paddingBottom: 2 }}><View style={styles.handle} /><Text style={styles.title}>{title}</Text></View>
         <ScrollView testID="menu-body" style={{ flexGrow: 0, flexShrink: 1 }} bounces={false} onScroll={event => { scrollTop.current = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>{visible ? children : content}</ScrollView>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cancel menu" onPress={onClose} style={styles.cancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("Cancel menu")} onPress={onClose} style={styles.cancel}><Text style={styles.cancelText}>{t("Cancel")}</Text></Pressable>
       </GlassSurface>
       </Animated.View>
     </View>

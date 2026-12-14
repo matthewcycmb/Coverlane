@@ -28,5 +28,9 @@ export function regionalHomePool<T extends { features: Map<string,number> }>(son
   return preferred ? songs.filter(s => matchesRegionalMusic(s.features, preferred)) : songs;
 }
 export function regionalTracks<T extends MusicTrack>(tracks: T[], input: { languages?: string[]; scenes?: string[]; deviceMarket?: DeviceMarket }) {
-  return regionalHomePool(tracks.map(track => ({ track, features: musicFeatures(track) })), input).map(s => s.track);
+  // Explicit preferences bypass the regional fallback. Do not parse every
+  // caption just to discard those features, especially on the playback screen.
+  if (input.languages?.length || input.scenes?.length) return tracks;
+  const preferred = regionalPreference(input.deviceMarket);
+  return preferred ? tracks.filter(track => matchesRegionalMusic(musicFeatures(track), preferred)) : tracks;
 }

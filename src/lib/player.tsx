@@ -239,10 +239,30 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }
 
   function step(direction: 'next' | 'previous') {
+    if (!queue.length) return;
     attempt(() => {
       recovery.current?.request(playbackRequested);
       if (direction === 'previous' && visibleStatus.currentTime > 3) { listening.seek(); void player.seekTo(0); return; }
       const before = player.currentIndex;
+      if (direction === 'next' && before >= queue.length - 1) {
+        // Manual Next cycles the queue independently of automatic Repeat.
+        // A completed queue starts again; an intentionally paused one stays paused.
+        const resume = playbackRequested || visibleStatus.didJustFinish;
+        listening.select(); setPendingIndex(0);
+        if (resume) setIntent(true);
+        const originalOrder = !shuffled && context?.tracks.map(t => ({ ...t, creatorUsername: t.creatorUsername || context.username }));
+        if (originalOrder && (originalOrder.length !== queue.length || originalOrder.some((t, i) => audioKey(t) !== audioKey(queue[i])))) {
+          // Unshuffling keeps the played prefix intact. Restore the playlist's
+          // original order when starting the next cycle, including its first row.
+          setQueue(originalOrder);
+          const sources = originalOrder.map(t => ({ uri: mediaUrl(t.audio)! }));
+          if (player.replaceSources) player.replaceSources(sources, 0);
+          else { player.pause(); player.clear(); for (const source of sources) player.add(source); }
+        } else player.skipTo(0);
+        if (queue.length === 1) void player.seekTo(0);
+        if (resume) player.play();
+        return;
+      }
       player[direction]();
       const after = player.currentIndex;
       if (after !== before) { listening.select(); setPendingIndex(after); }

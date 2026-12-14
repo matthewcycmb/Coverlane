@@ -8,15 +8,24 @@ import { assertMediaUrl } from './domain.mjs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export function run(command, args, signal) {
+export function run(command, args, signal, { timeoutMs = 90000 } = {}) {
   return new Promise((resolve, reject) => {
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 600000) {
+      reject(new RangeError('Media command timeout must be between 1 and 600000 milliseconds.'));
+      return;
+    }
     const child = spawn(command, args, { signal, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '', stderr = '';
-    const timer = setTimeout(() => child.kill('SIGKILL'), 90000);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeoutMs);
     child.stdout.on('data', data => { stdout = (stdout + data).slice(-16000); });
     child.stderr.on('data', data => { stderr = (stderr + data).slice(-4000); });
     child.once('error', error => { clearTimeout(timer); reject(error); });
-    child.once('close', code => { clearTimeout(timer); code === 0 ? resolve(stdout) : reject(new Error(`${command} could not process this file. ${stderr.slice(-300)}`)); });
+    child.once('close', code => {
+      clearTimeout(timer);
+      if (code === 0) resolve(stdout);
+      else reject(new Error(timedOut ? `${command} timed out after ${timeoutMs} milliseconds.` : `${command} could not process this file. ${stderr.slice(-300)}`));
+    });
   });
 }
 
@@ -167,7 +176,9 @@ export async function saveVideoPoster(video, base, directory, duration, signal) 
   const pending = path.join(directory, `${base}.poster.pending.jpg`);
   try {
     const seconds = Number.isFinite(duration) && duration > 0 ? Math.min(1, duration / 2) : 0;
-    await run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', String(seconds), '-i', video, '-map', '0:v:0', '-frames:v', '1', '-vf', 'scale=600:600:force_original_aspect_ratio=increase,crop=600:600,setsar=1', '-q:v', '3', pending], signal);
+    // Keep source detail for large covers and Story stickers, up to 1080 px.
+    // Crop before resizing so a low-resolution source is never enlarged here.
+    await run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-ss', String(seconds), '-i', video, '-map', '0:v:0', '-frames:v', '1', '-vf', "crop='min(iw,ih)':'min(iw,ih)',scale='min(1080,iw)':-1,setsar=1", '-q:v', '3', pending], signal);
     await rename(pending, path.join(directory, name));
     return name;
   } finally { await rm(pending, { force: true }); }
@@ -185,16 +196,23 @@ export async function saveArtwork(url, base, directory, signal) {
   } finally { await Promise.all([input, pending].map(file => rm(file, { force: true }))); }
 }
 
-// Keep a silent video stream for covers. Audio remains owned by the audio playlist.
+// Keep a silent, native-playable video stream. An MP4 container can also hold
+// VP9/AV1, which may work in a browser but fail in AVPlayer. Copy compatible AVC
+// without quality loss; normalize other encodings without shrinking the source.
 export async function retainVideo(media, directory, signal, downloaded) {
   const base = `${media.artist.username}-${media.code}`;
   const input = downloaded || path.join(directory, `${base}.video.tmp`);
   const output = path.join(directory, `${base}.pending.mp4`);
   try {
     if (!downloaded) await download(media.videoUrl, input, signal);
-    await run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', input, '-map', '0:v:0', '-an', '-c:v', 'copy', '-movflags', '+faststart', output], signal);
-    await rename(output, path.join(directory, `${base}.mp4`));
-    return `${base}.mp4`;
+    const { streams: [video] = [] } = JSON.parse(await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,pix_fmt', '-of', 'json', input], signal));
+    if (!video) throw new Error('This Reel has no video stream.');
+    const compatible = video.codec_name === 'h264' && ['yuv420p', 'yuvj420p'].includes(video.pix_fmt);
+    const encoding = compatible ? ['-c:v', 'copy'] : ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-threads', '2', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2,setsar=1', '-g', '60'];
+    await run('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', input, '-map', '0:v:0', '-an', ...encoding, '-movflags', '+faststart', output], signal, { timeoutMs: compatible ? 90000 : 600000 });
+    const name = `${base}${compatible ? '' : '-playback-v2'}.mp4`;
+    await rename(output, path.join(directory, name));
+    return name;
   } finally {
     await rm(output, { force: true });
     if (!downloaded) await rm(input, { force: true });

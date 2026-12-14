@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { profileLink, publicContacts, verifyProfileShape, selectCover, composeOutreach, saveState, readState, withOutreachLock, assertDraftReady, gmailPayload, OUTREACH_SENDER } from '../creator-outreach.mjs';
+import { spawnSync } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
+import { profileLink, publicContacts, verifyProfileShape, selectCover, composeOutreach, saveState, readState, withOutreachLock, assertDraftReady, gmailPayload, OUTREACH_SENDER, digest } from '../creator-outreach.mjs';
 import { verifyHostedMedia, ensureHostedCreator } from '../outreach-hosted.mjs';
 const track={id:'Cover_123',title:'Guitar cover',likeCount:1000,duration:30,publication:{status:'published'},audio:'artist-Cover_123.m4a',video:'artist-Cover_123.mp4',artwork:'artist-Cover_123.jpg',sourceUrl:'https://www.instagram.com/reel/Cover_123/'};
 const profile={username:'artist',source:'instagram',name:'Artist',avatar:'artist-avatar.jpg',tracks:[track]};
-const ready=()=>({stage:'ready_to_draft',verification:{checkedAt:new Date().toISOString()},contact:{email:'artist@example.com',source:'https://www.instagram.com/artist/',evidence:'Bookings: artist@example.com'},attachments:[{path:'/tmp/preview.png'}],message:composeOutreach({name:'Artist',username:'artist',coverUrl:track.sourceUrl,attachmentCount:1})});
+const ready=()=>({stage:'ready_to_draft',verification:{checkedAt:new Date().toISOString()},contact:{email:'artist@example.com',source:'https://www.instagram.com/artist/',evidence:'Bookings: artist@example.com'},attachments:[{path:'/tmp/preview.png'}],message:composeOutreach({name:'Artist',attachmentCount:1})});
 
 test('profile query strings do not change identity; non-Instagram links are rejected',()=>{
   assert.equal(profileLink('https://www.instagram.com/Artist/reels/?a=abc'),'https://coverlane.app/artist/artist/');
@@ -17,6 +19,14 @@ test('contacts use explicit public evidence, deduplicate, and retain ambiguity',
   assert.deepEqual(publicContacts({...profile,biography:'No email; DM me'}),[]);
   const found=publicContacts({...profile,biography:'Collabs: artist@example.com\nManagement: agent@example.com',businessEmail:'ARTIST@example.com'});
   assert.equal(found.length,2);assert.equal(found[0].email,'artist@example.com');assert.match(found[0].evidence,/Collabs:/);
+});
+test('social profile URLs are not email contacts, while real addresses stay intact',()=>{
+  const biography='Email: guitar.les@example.com\nwww.tiktok.com/@guitar.les?_r=1\nhttps://example.com/profile/name@example.org';
+  const found=publicContacts({...profile,biography});
+  assert.deepEqual(found.map(contact=>contact.email),['guitar.les@example.com']);
+  assert.equal(found[0].evidence,'Email: guitar.les@example.com');
+  assert.deepEqual(publicContacts({...profile,biography:'🎵 www.tiktok.com/@guitar.les'}),[]);
+  assert.deepEqual(publicContacts({...profile,biography:'Support: team/support@example.com\nBookings: www.artist@example.com'}).map(contact=>contact.email),['team/support@example.com','www.artist@example.com']);
 });
 test('verification rejects hidden, wrong-owner, broken, unknown-like and duplicate tracks',()=>{
   assert.equal(verifyProfileShape(profile,'artist').length,1);
@@ -31,12 +41,17 @@ test('random cover remains stable after retry; removed covers are replaced',()=>
   assert.equal(selectCover([track],'Second_12',()=>0).id,'Cover_123');assert.equal(calls,1);
 });
 test('email preserves supplied pitch, escapes creator names, and requires an actual preview',()=>{
-  const message=composeOutreach({name:'Artist <script>',username:'artist',coverUrl:track.sourceUrl,attachmentCount:1});
-  assert.match(message.text,/30K\+ downloads/);assert.match(message.text,/13.1K\+ followers/);
-  assert.match(message.text,/15-minute call/);assert.match(message.html,/Artist &lt;script&gt;/);assert.ok(!message.html.includes('<script>'));
-  assert.match(message.text,/https:\/\/coverlane.app\/artist\/artist\//);assert.match(message.text,/Cover_123/);
-  assert.throws(()=>composeOutreach({name:'Artist',username:'artist',coverUrl:track.sourceUrl,attachmentCount:0}));
-  assert.throws(()=>composeOutreach({name:'Artist',username:'artist',coverUrl:'javascript:alert(1)',attachmentCount:1}));
+  const message=composeOutreach({name:'Artist <script>',artistType:'cellists',attachmentCount:1});
+  assert.equal(message.subject,'Artist <script>, I made a playlist for you');
+  assert.match(message.text,/I'm Matthew\. I'm 16/);assert.match(message.text,/30K\+ downloads/);assert.match(message.text,/13.1K followers/);
+  assert.match(message.text,/currently in beta.*few cellists/);assert.match(message.text,/replying to this email!/);assert.match(message.text,/P\.S I reply in under 5 minutes/);
+  assert.ok(message.text.endsWith('Best,\nMatthew'));assert.doesNotMatch(message.text,/15-minute|instagram\.com\/reel|coverlane\.app\/artist/);
+  assert.match(message.html,/Artist &lt;script&gt;/);assert.ok(!message.html.includes('<script>'));
+  assert.match(message.html,/font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:400/);
+  assert.match(message.html,/href="https:\/\/konvoinstall\.com"/);
+  assert.match(composeOutreach({name:'Artist',attachmentCount:1}).text,/few cover artists/);
+  assert.throws(()=>composeOutreach({name:'Artist',attachmentCount:0}));
+  assert.throws(()=>composeOutreach({name:'\n ',attachmentCount:1}));
 });
 test('draft gates reject stale verification, incomplete work, missing contact and duplicate attempts',()=>{
   assert.doesNotThrow(()=>assertDraftReady(ready()));
@@ -45,6 +60,35 @@ test('draft gates reject stale verification, incomplete work, missing contact an
 test('Gmail payload is draft data with proper sender, recipient, alternatives and attachment paths',()=>{
   const payload=gmailPayload(ready());assert.equal(payload.from_address,OUTREACH_SENDER);assert.equal(payload.to,'artist@example.com');
   assert.equal(payload.payload.mime_type,'multipart/alternative');assert.equal(payload.payload.parts.length,2);assert.deepEqual(payload.attachment_files,['/tmp/preview.png']);assert.equal(payload.send,undefined);
+});
+test('manual attachments are an explicit per-draft choice with a verified personal greeting',()=>{
+  const message=composeOutreach({name:'Kya Smith',greetingName:'Kya',attachmentCount:0,manualAttachments:true});
+  assert.ok(message.text.startsWith('Hey, Kya\n\n'));
+  assert.equal(message.subject,'Kya Smith, I made a playlist for you');
+  assert.match(message.text,/please see the attachments below/); // Matthew adds these before sending.
+  const state={...ready(),attachments:[],message,draftPreferences:{manualAttachments:true}};
+  assert.doesNotThrow(()=>assertDraftReady(state));
+  assert.equal(gmailPayload(state).attachment_files,undefined);
+  assert.throws(()=>assertDraftReady({...state,draftPreferences:{manualAttachments:false}}));
+  assert.throws(()=>assertDraftReady({...state,draftIntent:{startedAt:'now'}}));
+  assert.throws(()=>composeOutreach({name:'Kya Smith',greetingName:' ',attachmentCount:0,manualAttachments:true}));
+});
+test('CLI records a verified draft with zero attachments only after explicit manual composition',async()=>{
+  const root=await mkdtemp(path.join(tmpdir(),'outreach-manual-')),dir=path.join(root,'artist');
+  const run=(...args)=>spawnSync(process.execPath,['scripts/creator-outreach.mjs',...args],{encoding:'utf8',env:{...process.env,COVERLANE_OUTREACH_DIR:root}});
+  try {
+    await saveState(dir,{...ready(),name:'Kya Smith',stage:'awaiting_previews'});
+    let result=run('compose-manual','artist','Kya');assert.equal(result.status,0,result.stderr);
+    let state=await readState(dir);assert.deepEqual(state.attachments,[]);assert.ok(state.message.text.startsWith('Hey, Kya\n'));
+    const check=path.join(root,'check.json');
+    await writeFile(check,JSON.stringify({account:OUTREACH_SENDER,username:'artist',recipient:state.contact.email,checkedAt:new Date().toISOString(),matches:[]}));
+    result=run('begin-draft','artist',check);assert.equal(result.status,0,result.stderr);assert.equal(JSON.parse(result.stdout).attachment_files,undefined);
+    const receipt=path.join(root,'receipt.json');
+    await writeFile(receipt,JSON.stringify({account:OUTREACH_SENDER,to:state.contact.email,subject:state.message.subject,id:'mock-draft',messageId:'mock-message',bodyHash:digest(state.message.text),isDraft:true,isSent:false,attachments:[]}));
+    result=run('record-draft','artist',receipt);assert.equal(result.status,0,result.stderr);
+    state=await readState(dir);assert.equal(state.stage,'drafted');assert.equal(state.draftIntent,undefined);
+    assert.notEqual(run('compose-manual','artist','Kya').status,0,'Existing drafts must not be recreated');
+  } finally {await rm(root,{recursive:true,force:true});}
 });
 test('state survives restart and a concurrent process cannot double-run the creator',async()=>{
   const dir=await mkdtemp(path.join(tmpdir(),'outreach-test-'));
@@ -87,7 +131,7 @@ function importFixture({privateProfile=false,partial=false,mediaFails=false,lost
     if(route==='users/me/limits')return {data:{current:{monthlyUsageUsd:providerUsage},limits:{maxMonthlyUsageUsd:providerLimit}}};
     if(route.startsWith('acts/apify~instagram-profile-scraper/'))return {data:{id:'profile-run'}};
     if(route==='actor-runs/profile-run')return {data:{id:'profile-run',status:'SUCCEEDED',usageTotalUsd:.002,defaultDatasetId:'profile-dataset'}};
-    if(route.startsWith('datasets/profile-dataset'))return [{username:'artist',fullName:'Artist',biography:'Collabs: artist@example.com',followersCount:100,isPrivate:privateProfile}];
+    if(route.startsWith('datasets/profile-dataset'))return [{id:'123456',username:'artist',fullName:'Artist',biography:'Collabs: artist@example.com',followersCount:100,isPrivate:privateProfile}];
     if(route.startsWith('acts/worker/runs')) {
       starts++;
       if(lostStart)throw Error('Connection lost after start');
@@ -176,6 +220,7 @@ test('profile-only preparation stages identity without purchasing discovery or r
   try{
     const result=await ensureHostedCreator('artist',dir,state,{...fixture,stageOnly:true});
     assert.equal(result.reviewOnly,true);assert.equal(state.import.createdProfile,true);
+    assert.equal(state.import.profileUserId,'123456');
     assert.equal(state.import.discovery,undefined);assert.equal(state.import.workerRun,undefined);
     assert.equal(fixture.db.cl_sync_spend.length,1); // Profile lookup only.
     assert.deepEqual(fixture.stats(),{starts:0,verified:false,publishedBeforeVerification:false});

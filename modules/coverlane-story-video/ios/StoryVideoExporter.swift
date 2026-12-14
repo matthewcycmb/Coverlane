@@ -4,16 +4,26 @@ import Foundation
 enum StoryVideoExporter {
   static let maximumSeconds = 15.0
   static let folder = FileManager.default.temporaryDirectory.appendingPathComponent("CoverlaneStoryVideo", isDirectory: true)
-  static func prepare(uri: String, audioURI: String) async throws -> URL {
+  static func prepareFolder() throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     // A killed app cannot run JS cleanup. Expire only this exporter's own files.
     for file in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
       if let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
          Date().timeIntervalSince(date) > 3600 { try? FileManager.default.removeItem(at: file) }
     }
+  }
+  static func prepare(uri: String, audioURI: String) async throws -> URL {
+    try prepareFolder()
     let input = try await download(uri: uri, extension: "mp4", maximumBytes: 80_000_000)
     defer { try? FileManager.default.removeItem(at: input) }
-    let asset = AVURLAsset(url: input)
+    let sound = try await download(uri: audioURI, extension: "m4a", maximumBytes: 20_000_000)
+    defer { try? FileManager.default.removeItem(at: sound) }
+    return try await compose(videoURL: input, audioURL: sound)
+  }
+
+  static func compose(videoURL: URL, audioURL: URL) async throws -> URL {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let asset = AVURLAsset(url: videoURL)
     guard let source = try await asset.loadTracks(withMediaType: .video).first else { throw failure("This song has no story video.") }
     let duration = try await asset.load(.duration).seconds
     guard duration.isFinite, duration > 0 else { throw failure("The video duration is invalid.") }
@@ -23,9 +33,7 @@ enum StoryVideoExporter {
     try track.insertTimeRange(range, of: source, at: .zero)
     // Hosted Reel previews are silent. Mux the selected song into the export,
     // without creating a player or changing the app's AVAudioSession.
-    let sound = try await download(uri: audioURI, extension: "m4a", maximumBytes: 20_000_000)
-    defer { try? FileManager.default.removeItem(at: sound) }
-    let audioAsset = AVURLAsset(url: sound)
+    let audioAsset = AVURLAsset(url: audioURL)
     guard let audioSource = try await audioAsset.loadTracks(withMediaType: .audio).first,
       let audioTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
       throw failure("The song audio could not be prepared.")
@@ -39,7 +47,7 @@ enum StoryVideoExporter {
     let preferred = try await source.load(.preferredTransform)
     let bounds = CGRect(origin: .zero, size: size).applying(preferred)
     guard bounds.width > 0, bounds.height > 0 else { throw failure("The video size is invalid.") }
-    let outputSize = CGSize(width: 720, height: 1280)
+    let outputSize = CGSize(width: 1080, height: 1920)
     let scale = max(outputSize.width / bounds.width, outputSize.height / bounds.height)
     let transform = preferred
       .concatenating(CGAffineTransform(translationX: -bounds.minX, y: -bounds.minY))
@@ -64,7 +72,7 @@ enum StoryVideoExporter {
       return output
     } catch { try? FileManager.default.removeItem(at: output); throw error }
   }
-  private static func download(uri: String, extension suffix: String, maximumBytes: Int) async throws -> URL {
+  static func download(uri: String, extension suffix: String, maximumBytes: Int) async throws -> URL {
     guard let remote = URL(string: uri), remote.scheme == "https" else { throw failure("A secure media URL is required.") }
     var request = URLRequest(url: remote, timeoutInterval: 30)
     request.cachePolicy = .returnCacheDataElseLoad
@@ -72,7 +80,7 @@ enum StoryVideoExporter {
     defer { try? FileManager.default.removeItem(at: download) }
     guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
       let bytes = try? download.resourceValues(forKeys: [.fileSizeKey]).fileSize, bytes > 0, bytes < maximumBytes else {
-      throw failure("The media could not be prepared. Choose a still background and try again.")
+      throw failure("The song media could not be downloaded. Check your connection and try again.")
     }
     // URLSession's .tmp suffix can prevent AVFoundation from identifying media.
     let input = folder.appendingPathComponent(UUID().uuidString + "-source." + suffix)

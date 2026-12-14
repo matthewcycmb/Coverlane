@@ -36,14 +36,48 @@ while Date() < until && p.currentTrackIndex < 3 { RunLoop.main.run(until: Date()
 check(p.currentTrackIndex == 3, "automatic native advance while JS is absent")
 // Reproduce tapping Play after the final song has drained AVQueuePlayer.
 let endDeadline = Date().addingTimeInterval(3)
-while Date() < endDeadline && native.currentItem != nil { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+while Date() < endDeadline && (native.currentItem != nil || p.currentStatus()["didJustFinish"] as? Bool != true) { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
 check(native.currentItem == nil, "final item must have completed before replay test")
+check(p.currentTime > 0.9 && p.duration > 0.9 && !p.isBuffering && !p.playWhenReady, "completed queue must retain its end position without buffering or restarting")
 p.play(at: 1)
 let replayDeadline = Date().addingTimeInterval(2)
 while Date() < replayDeadline && p.currentTime < 0.05 { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
-check(native.currentItem != nil && p.currentTime > 0.05, "Play after queue completion must restart real audio, not an empty queue")
+print("REPLAY", "time", p.currentTime, "duration", p.duration, "completed", p.currentStatus()["didJustFinish"] ?? "missing")
+check(native.currentItem != nil && p.currentTime > 0.05 && p.currentTime < 0.5, "Replay must start near zero, not reuse the exhausted item's end position")
+let replayPosition = p.currentTime
+RunLoop.main.run(until: Date().addingTimeInterval(0.15))
+check(native.currentItem != nil && p.currentTime > replayPosition + 0.05 && p.isPlaying, "Replay must continue advancing instead of immediately ending again")
 p.pause(); check(!p.playWhenReady, "pause cancels playback intent")
 print("PASS bounded queue, skips, previous, shuffle, wrap, automatic advancement and pause")
+
+p.skipTo(index: 3); p.next()
+check(p.currentTrackIndex == 0 && !p.playWhenReady && p.loopMode == .none, "manual Next wraps a paused queue without enabling repeat or playback")
+p.skipTo(index: 3); p.play(at: 1); p.next()
+check(p.currentTrackIndex == 0 && p.playWhenReady, "manual Next wraps a playing queue with repeat off")
+p.skipTo(index: 3)
+let nextEnd = Date().addingTimeInterval(2)
+while Date() < nextEnd && p.currentStatus()["didJustFinish"] as? Bool != true { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+check(p.currentStatus()["didJustFinish"] as? Bool == true, "last song must finish before completed Next check")
+p.next()
+check(p.currentTrackIndex == 0 && p.playWhenReady && p.currentStatus()["didJustFinish"] as? Bool == false, "lock-screen Next after completion starts the first song")
+p.pause()
+print("PASS manual and lock-screen Next wrap playing, paused and completed queues with repeat off")
+
+for mode in [LoopMode.all, LoopMode.single] {
+  p.replaceSources(Array(sources.prefix(2)), startingAt: 1)
+  p.setLoopMode(mode); p.play(at: 1)
+  let loopDeadline = Date().addingTimeInterval(2)
+  var reachedEnd = false, looped = false
+  while Date() < loopDeadline && !looped {
+    RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+    if p.currentTime > 0.7 { reachedEnd = true }
+    if reachedEnd && p.currentTime < 0.5 && p.isPlaying { looped = true }
+  }
+  check(looped && p.currentTrackIndex == (mode == .all ? 0 : 1) && p.currentStatus()["didJustFinish"] as? Bool == false, "automatic \(mode) repeat must still play normally")
+  p.pause()
+}
+p.setLoopMode(.none)
+print("PASS automatic Repeat All and Repeat One after queue-completion fixes")
 
 let canonical = URL(string: "https://api.example/media/first.m4a")!
 let direct = URL(string: "https://cdn.example/first.m4a?signed=yes")!

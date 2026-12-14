@@ -21,7 +21,7 @@ if (!process.argv[2] || process.argv.includes('--help')) {
 }
 const username = parseProfile(process.argv[2]);
 
-const concurrency=1;
+const concurrency=Number(process.env.COVERLANE_OUTREACH_CONCURRENCY || 1);
 const adaptiveDisk=true;
 assert.ok([1,2,3].includes(concurrency));
 assert.ok(concurrency<3||adaptiveDisk,'Three transfers require bounded disk reservations');
@@ -65,6 +65,10 @@ await withOutreachLock('.data/outreach/.browser-media', () => withOutreachLock(d
   let profile = await getHostedProfile(client, username);
   if (state.import.complete && profile && !profile.reviewOnly) { console.log('Already published; verify without another import'); return; }
   assert.equal(profile.reviewOnly, true);
+  const maximumTracks=state.import.selection?.maximumTracks ?? Infinity;
+  assert.ok(maximumTracks===Infinity || Number.isSafeInteger(maximumTracks)&&maximumTracks>0,'Invalid requested import limit');
+  const previouslyPublished=profile.tracks.length;
+  assert.ok(previouslyPublished<=maximumTracks,'The requested cap is below already imported songs; review before deleting anything');
   const source = ok(await client.from('cl_sync_sources').select('*').eq('username', username).single());
   assert.equal(source.enabled,true,'This creator has automatic importing disabled');
   assert.ok(!source.lease && !source.job, 'An active sync owns this source');
@@ -147,9 +151,14 @@ await withOutreachLock('.data/outreach/.browser-media', () => withOutreachLock(d
     candidates.sort((a,b)=>b.likes-a.likes);
     record.requested=candidates.map(row=>row.code);await persist();
     console.log(JSON.stringify({username,scanned:audit.reels.length,eligible:candidates.length}));
-    let cursor=0,stopping=false;
+    let cursor=0,stopping=false,inFlight=0;
     const worker=async()=>{while(!stopping&&cursor<candidates.length){
+      // Reserve a remaining song slot before starting each transfer. Short
+      // clips release their slot so the next most-liked candidate can fill it.
+      if(previouslyPublished+record.published.length+inFlight>=maximumTracks)break;
       const row=candidates[cursor++];
+      inFlight++;
+      try {
       if (leaseError) throw leaseError;
       let resourcePlan,releaseDisk=()=>{};
       if(adaptiveDisk){
@@ -177,7 +186,7 @@ await withOutreachLock('.data/outreach/.browser-media', () => withOutreachLock(d
         };
         const track=await extractTrack(row.metadata,folder,signal,{downloadVideo:(url,dest,sig)=>boundedDownload(url,dest,sig,resourcePlan?.videoBytes||100*1024*1024),downloadAudio:(url,dest,sig)=>boundedDownload(url,dest,sig,25*1024*1024)});
         if(resourcePlan)assert.ok(track.bytes<=resourcePlan.maximumAudioBytes,'AAC output exceeded its working-space reservation');
-        if (!meetsDurationMinimum(track)) {
+        if (!meetsDurationMinimum(withCreatorPolicy(track, username))) {
           await rpc('duration-excluded',{...identity,code:row.code,duration:track.duration});
           record.excluded.push({code:row.code,duration:track.duration});
         } else {
@@ -191,7 +200,9 @@ await withOutreachLock('.data/outreach/.browser-media', () => withOutreachLock(d
             const before=await probe(videoFile),duration=Number(before.format?.duration);
             assert.ok(Number.isFinite(duration)&&duration>0);
             const rate=Math.floor(40*1024*1024*8/duration),compressed=path.join(folder,'compressed.pending.mp4');
-            await run('ffmpeg',['-v','error','-nostdin','-y','-i',videoFile,'-map','0:v:0','-an','-vf','scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1','-c:v','libx264','-preset','veryfast','-crf','23','-maxrate',String(rate),'-bufsize',String(rate*2),'-threads','2','-pix_fmt','yuv420p','-map_metadata','-1','-metadata:s:v:0','rotate=0','-movflags','+faststart',compressed],signal);
+            // Long Reels can need more than the normal 90-second command budget
+            // when compression shares CPU with an active native build.
+            await run('ffmpeg',['-v','error','-nostdin','-y','-i',videoFile,'-map','0:v:0','-an','-vf','scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1','-c:v','libx264','-preset','veryfast','-crf','23','-maxrate',String(rate),'-bufsize',String(rate*2),'-threads','2','-pix_fmt','yuv420p','-map_metadata','-1','-metadata:s:v:0','rotate=0','-movflags','+faststart',compressed],signal,{timeoutMs:300000});
             const after=await probe(compressed),size=(await stat(compressed)).size;
             const stream=after.streams?.find(x=>x.codec_type==='video');
             assert.ok(size>0&&size<=50*1024*1024&&Math.abs(Number(after.format?.duration)-duration)<=.15
@@ -220,12 +231,22 @@ await withOutreachLock('.data/outreach/.browser-media', () => withOutreachLock(d
         if(adaptiveDisk)record.diskReservations={maximumActive:diskBudget.maximumActive,maximumReservedBytes:diskBudget.maximumReserved,minimumFreeReserveBytes:diskBudget.keepFree};
         await persist();
       }
+      } finally {inFlight--;}
     }};
-    const workers=await Promise.allSettled(Array.from({length:record.concurrency},()=>worker().catch(error=>{stopping=true;throw error;})));
-    const failed=workers.find(r=>r.status==='rejected');if(failed)throw failed.reason;
-    const final=await candidateRows('status,last_error');
-    assert.equal(final.length,audit.reels.length);assert.ok(final.every(x=>x.status!=='eligible'&&!x.last_error));
+    let firstFailure;
+    await Promise.allSettled(Array.from({length:record.concurrency},()=>worker().catch(error=>{
+      // A sibling waiting for disk space can stop later but appear first in
+      // Promise.allSettled's input order. Preserve the failure that caused it.
+      if(!firstFailure){firstFailure={error};record.failure={at:new Date().toISOString(),message:safeSyncError(error)};}
+      stopping=true;throw error;
+    })));
+    if(firstFailure)throw firstFailure.error;
+    const final=await candidateRows('code,status,last_error');
+    assert.equal(final.length,audit.reels.length);assert.ok(final.every(x=>!x.last_error));
+    const deferred=final.filter(x=>x.status==='eligible').map(x=>x.code);
+    if(deferred.length)assert.equal(previouslyPublished+record.published.length,maximumTracks,'Unprocessed songs remain before the requested cap');
     profile=await getHostedProfile(client,username);verifyProfileShape(profile,username,{allowStaged:true});
+    assert.ok(profile.tracks.length<=maximumTracks,'Import exceeded the requested cap');
     const mediaFiles=await verifyHostedMedia(client,profile);
     if (leaseError) throw leaseError;
     // Fetch again after media checks so owner edits remain authoritative.
@@ -234,8 +255,18 @@ await withOutreachLock('.data/outreach/.browser-media', () => withOutreachLock(d
     verifyProfileShape(fresh,username,{allowStaged:true});
     ok(await client.rpc('sf_api',{action:'import',actor:username,payload:{...fresh,reviewOnly:false,updatedAt:new Date().toISOString()}}));
     state.import.complete=true;state.import.completedAt=new Date().toISOString();state.import.initialMediaVerified=mediaFiles;
+    if(Number.isFinite(maximumTracks))state.import.selection={...state.import.selection,ranking:'verified likes descending',selectedTracks:fresh.tracks.length,deferredCodes:deferred};
     console.log(JSON.stringify({username,public:true,tracks:fresh.tracks.length,mediaFiles,temporaryFilesRemoved:true}));
   } finally {
     clearInterval(heartbeat);record.finishedAt=new Date().toISOString();await persist();await rpc('finish',identity);
+  }
+  if(Number.isFinite(maximumTracks)&&state.import.complete){
+    // Keep the remaining backlog on hold so scheduled sync cannot silently
+    // expand a profile beyond the user's explicitly requested selection.
+    const held=ok(await client.from('cl_sync_sources').update({enabled:false}).eq('username',username).eq('enabled',true).is('lease',null).is('job',null).select('username'));
+    assert.equal(held.length,1,'Source changed before applying the requested cap');
+    const fresh=await getHostedProfile(client,username);
+    ok(await client.from('cl_sync_events').insert({username,kind:'operator-import-limit',detail:{maximumTracks,selectedTracks:fresh.tracks.length,ranking:'likes',remainingCandidatesHeld:true}}));
+    state.import.selection.automaticImportHeld=true;await persist();
   }
 }));

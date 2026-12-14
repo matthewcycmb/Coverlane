@@ -2458,11 +2458,24 @@ input[type="range"]:focus:not(:focus-visible) {
   .web-app:has(.bottom-dock > .player-bar:not(.idle)) { --mobile-player-height: 64px; }
   html, body {
     background: var(--surface);
-    overflow-x: clip;
     overscroll-behavior-x: none;
     /* Keep native page/shelf scrolling, without pinch-shrinking the whole app
        inside Instagram's webview. Browser text zoom remains available. */
     touch-action: pan-x pan-y;
+  }
+  html {
+    /* Give Safari one explicit vertical scroll owner, including while the
+       catalog loads. Native vertical overscroll supplies the gentle stretch
+       and spring-back at the page edges shown in the Spotify reference. */
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: auto;
+  }
+  body {
+    /* The body must pass swipes to the document, including gestures that
+       start on a fixed control. It must not clip or contain vertical scroll. */
+    overflow: visible;
+    overscroll-behavior-y: auto;
   }
   html:has(.dialog[open]), html:has(.mobile-playing) { overflow: hidden; }
   .topbar {
@@ -3226,3 +3239,9 @@ input[type="range"]:focus:not(:focus-visible) {
   .playlist-sort select { letter-spacing: -0.5px; }
   .mobile-creator-playlist .track-main { gap: 9px; }
 }
+
+/* Keep external content links usable in browsers that retain the web page. */
+.app-open-link { text-decoration: none; white-space: nowrap; }
+.app-handoff .handoff-action { display: block; width: 100%; text-align: center; text-decoration: none; padding: 14px 18px; margin: 14px 0; border-radius: 28px; font-weight: 700; }
+.app-handoff p { line-height: 1.5; }
+.app-handoff .handoff-copy-help input { width: 100%; min-width: 0; color: var(--text); background: var(--surface); padding: 12px; border: 1px solid var(--muted); border-radius: 8px; }

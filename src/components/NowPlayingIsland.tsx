@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Animated, AppState, BackHandler, Keyboard, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
@@ -20,6 +21,7 @@ export function NowPlayingIsland() {
 }
 
 function IslandActivity() {
+  const { t, errorText } = useI18n();
   const player = usePlayer();
   const { track, artist, status, playbackRequested } = player;
   const { reduceMotion } = usePreferences();
@@ -73,34 +75,34 @@ function IslandActivity() {
   const duration = status.duration || track?.duration || 0;
   const progress = duration > 0 ? Math.max(0, Math.min(1, status.currentTime / duration)) : 0;
   return <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-    {open && <Pressable accessibilityRole="button" accessibilityLabel="Dismiss now-playing island" onPress={() => setExpanded(false)} style={StyleSheet.absoluteFill} />}
+    {open && <Pressable accessibilityRole="button" accessibilityLabel={t("Dismiss now-playing island")} onPress={() => setExpanded(false)} style={StyleSheet.absoluteFill} />}
     <View pointerEvents="box-none" style={[styles.anchor, { top: insets.top + 4 }]}>
       <Animated.View testID="now-playing-island" onAccessibilityEscape={() => setExpanded(false)} accessibilityViewIsModal={open} style={[styles.shell, { width: shapeWidth, height: shapeHeight, borderRadius: corner }]}>
         <Animated.View pointerEvents={open ? 'none' : 'auto'} accessibilityElementsHidden={open || !track} importantForAccessibility={open || !track ? 'no-hide-descendants' : 'auto'} style={[styles.compact, { opacity: reveal.interpolate({ inputRange: [0, 0.35, 1], outputRange: [1, 0, 0] }) }]}>
-          {track && <Pressable testID="island-compact" accessibilityRole="button" accessibilityLabel="Expand now-playing island" accessibilityHint={`${track.title}, ${artist?.name || ''}`} onPress={expand} onLongPress={expand} delayLongPress={260} hitSlop={{ top: 4, bottom: 4 }} style={styles.compactButton}>
+          {track && <Pressable testID="island-compact" accessibilityRole="button" accessibilityLabel={t("Expand now-playing island")} accessibilityHint={`${track.title}, ${artist?.name || ''}`} onPress={expand} onLongPress={expand} delayLongPress={260} hitSlop={{ top: 4, bottom: 4 }} style={styles.compactButton}>
             <Artwork file={track.artwork} priority="high" size={22} style={{ borderRadius: 6 }} />
             <PlaybackMeter playing={foreground && status.playing} reduced={reduceMotion} />
           </Pressable>}
         </Animated.View>
         {track && <Animated.View pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'} testID="island-expanded" style={[styles.expanded, { width: expandedWidth, height: expandedHeight, opacity: reveal, transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }]}>
           <View style={styles.topRow}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Open full player from island" accessibilityValue={{ text: `${track.title} · ${artist?.name || ''}` }} onPress={fullPlayer} style={styles.metadata}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("Open full player from island")} accessibilityValue={{ text: `${track.title} · ${artist?.name || ''}` }} onPress={fullPlayer} style={styles.metadata}>
               <Artwork file={track.artwork} priority="high" size={metrics.artwork} style={{ borderRadius: metrics.artworkRadius }} />
               <TrackTitle key={`${artist?.username}:${track.id}`} title={track.title} artist={artist?.name || ''} reduced={reduceMotion} />
             </Pressable>
-            <IconButton name="chevron-up" label="Collapse now-playing island" glass={false} color="#aaa" size={20} onPress={() => setExpanded(false)} style={styles.collapse} />
+            <IconButton name="chevron-up" label={t("Collapse now-playing island")} glass={false} color="#aaa" size={20} onPress={() => setExpanded(false)} style={styles.collapse} />
           </View>
           <View style={styles.progressRow}>
             <Text testID="island-elapsed" style={styles.time}>{clockTime(status.currentTime)}</Text>
-            <View testID="island-progress" accessibilityRole="progressbar" accessibilityLabel="Island song progress" accessibilityValue={{ min: 0, max: Math.ceil(duration), now: Math.floor(status.currentTime) }} style={styles.rail}><View style={[styles.fill, { width: `${progress * 100}%` }]} /></View>
+            <View testID="island-progress" accessibilityRole="progressbar" accessibilityLabel={t("Island song progress")} accessibilityValue={{ min: 0, max: Math.ceil(duration), now: Math.floor(status.currentTime) }} style={styles.rail}><View style={[styles.fill, { width: `${progress * 100}%` }]} /></View>
             <Text style={[styles.time, { textAlign: 'right' }]}>-{clockTime(Math.max(0, duration - status.currentTime))}</Text>
           </View>
           <View style={styles.transport}>
-            <IconButton name="play-skip-back" label="Island previous track" glass={false} color="#fff" size={29} onPress={player.previous} style={styles.transportButton} />
-            <IconButton name={playbackRequested ? 'pause' : 'play'} label={playbackRequested ? 'Island pause' : 'Island play'} glass={false} color="#fff" size={30} onPress={player.toggle} style={styles.transportButton} />
-            <IconButton name="play-skip-forward" label="Island next track" glass={false} color="#fff" size={29} onPress={player.next} disabled={status.currentIndex >= status.trackCount - 1 && status.loop !== 'all'} style={styles.transportButton} />
+            <IconButton name="play-skip-back" label={t("Island previous track")} glass={false} color="#fff" size={29} onPress={player.previous} style={styles.transportButton} />
+            <IconButton name={playbackRequested ? 'pause' : 'play'} label={t(playbackRequested ? 'Island pause' : 'Island play')} glass={false} color="#fff" size={30} onPress={player.toggle} style={styles.transportButton} />
+            <IconButton name="play-skip-forward" label={t("Island next track")} glass={false} color="#fff" size={29} onPress={player.next} style={styles.transportButton} />
           </View>
-          {!!player.error && <Text accessibilityRole="alert" style={styles.error} numberOfLines={1}>{player.error}</Text>}
+          {!!player.error && <Text accessibilityRole="alert" style={styles.error} numberOfLines={1}>{errorText(player.error)}</Text>}
         </Animated.View>}
       </Animated.View>
     </View>

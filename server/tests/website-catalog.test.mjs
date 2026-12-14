@@ -43,7 +43,7 @@ test('Bloodydrums web profiles retain views and rank by them before and after hy
 
 test('creator links reflect catalog edits and removals without rebuilding the website', async () => {
   let current = structuredClone(profile);
-  const handler = artistHandler(async route => { assert.equal(route, '/api/web-library'); if (!current) throw Object.assign(new Error('removed'), { status: 404 }); return {playlists:[current]}; });
+  const handler = artistHandler(async route => { assert.equal(route, '/api/web-library?username=new_creator'); if (!current) throw Object.assign(new Error('removed'), { status: 404 }); return {scope: 'new_creator', playlists:[current]}; });
   let response = await request(handler, '/artist/new_creator/?track=one');
   assert.equal(response.statusCode, 200); assert.equal(response.headers['Cache-Control'], 'no-store');
   assert.match(response.body, /Fresh artist &lt;script&gt;/); assert.doesNotMatch(response.body, /Fresh artist <script>/);
@@ -78,6 +78,15 @@ test('public catalog retries one transient failure without retaining a stale cre
     } });
     assert.equal(attempts, 2); assert.equal(actual.username, 'alice');
   }
+});
+
+test('website catalog executes beside its database and falls back if that region fails', async () => {
+  const regions = [];
+  await fetchCatalog('/api/web-library?view=home', { pause: async () => {}, request: async (_, options) => {
+    regions.push(new Headers(options.headers).get('x-region'));
+    return regions.length === 1 ? new Response('regional outage', { status: 503 }) : Response.json({ playlists: [] });
+  } });
+  assert.deepEqual(regions, ['us-west-2', null]);
 });
 
 test('public catalog removal and access denials fail immediately; repeated outages stay bounded', async () => {

@@ -34,12 +34,14 @@ function waitForCatalog(): Promise<CatalogResult> {
 }
 
 let receivedStream = !boot.streaming;
-let pending: Promise<Catalog> | null = null;
-export function loadCatalog(): Promise<Catalog> {
-  if (pending) return pending;
-  pending = (async () => {
+const pending = new Map<string, Promise<Catalog>>();
+export function loadCatalog(scope?: string, view?: 'home'): Promise<Catalog> {
+  const key = scope || (view ? '@home' : '');
+  const existing = pending.get(key);
+  if (existing) return existing;
+  const request = (async () => {
     let catalog: Catalog | null | undefined;
-    if (!receivedStream) {
+    if (!scope && !receivedStream) {
       receivedStream = true;
       const result = await waitForCatalog();
       document.getElementById("server-catalog")?.remove();
@@ -47,12 +49,32 @@ export function loadCatalog(): Promise<Catalog> {
       if (result.error) throw new Error(result.error);
       catalog = result.catalog;
     } else {
-      const response = await fetch("/api/catalog", { signal: AbortSignal.timeout(30000) });
+      const response = await fetch(`/api/catalog${scope ? `?username=${encodeURIComponent(scope)}` : view ? '?view=home' : ''}`, { signal: AbortSignal.timeout(30000) });
+      if (scope && response.status === 404) return { scope, playlists: [] };
       if (!response.ok) throw new Error(unavailable);
       catalog = await response.json();
     }
     if (!catalog || !Array.isArray(catalog.playlists)) throw new Error(unavailable);
     return catalog;
-  })().finally(() => { pending = null; });
-  return pending;
+  })().finally(() => { pending.delete(key); });
+  pending.set(key, request);
+  return request;
+}
+
+export function catalogCoversRoute(catalog: Catalog, route: string): boolean {
+  if (!catalog.scope && !catalog.view) return true;
+  const pathname = route.split("?")[0];
+  if (/^\/(?:login|signup|reset|recover|auth)(?:\/|$)/.test(pathname)) return true;
+  if (catalog.view === 'home') return isDiscoveryRoute(route) || /^\/leaderboard\/?$/.test(pathname);
+  const creator = pathname.match(/^\/(?:artist|playlist\/artist)\/([^/]+)\/?$/)?.[1];
+  return creator === catalog.scope;
+}
+
+export function isDiscoveryRoute(route: string): boolean {
+  const pathname = route.split('?')[0];
+  return pathname === '/' || pathname.startsWith('/mix/');
+}
+
+export function routeCreator(route: string): string | undefined {
+  return route.split('?')[0].match(/^\/(?:artist|playlist\/artist)\/([a-zA-Z0-9._]{1,30})\/?$/)?.[1];
 }

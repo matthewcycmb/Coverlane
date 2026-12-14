@@ -82,11 +82,16 @@
     "outreach:test": "node --test server/tests/creator-outreach.test.mjs",
     "outreach:browser-discover": "node scripts/outreach-browser-discover.mjs",
     "outreach:browser-import": "node scripts/outreach-browser-import.mjs",
-    "outreach:doctor": "node scripts/outreach-doctor.mjs"
+    "outreach:doctor": "node scripts/outreach-doctor.mjs",
+    "verify:ios-package": "python3 scripts/ios-native-package.py verify",
+    "test:ios-package": "python3 tests/native/test_ios_native_package.py"
   },
   "private": true,
   "expo": {
     "autolinking": {
+      "android": {
+        "buildFromSource": ["expo-audio", "expo-video"]
+      },
       "apple": {
         "buildFromSource": [
           "expo-video",

@@ -1,0 +1,11 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Coverlane",
+    "NSPhotoLibraryUsageDescription": "Coverlane에 사용할 커버 영상, 커버 이미지, 프로필 사진 또는 배너를 선택해 주세요.",
+    "NSPhotoLibraryAddUsageDescription": "공유하기로 선택한 Coverlane 곡 카드를 사진 보관함에 저장해요.",
+    "NSLocalNetworkUsageDescription": "Coverlane이 Mac에 연결해 플레이리스트를 가져오고 재생해요."
+  },
+  "android": {
+    "app_name": "Coverlane"
+  }
+}

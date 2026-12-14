@@ -48,6 +48,10 @@ playwright-report/
 /server
 /tests
 /website
+!/website
+/website/*
+!/website/legal.config.json
+!/website/shared
 /docs
 /TASKS.md
 
@@ -64,3 +68,13 @@ playwright-report/
 /scripts/publish-catalog.mjs
 
 /credentials.json
+
+# Local agent tooling and browser-only design/test fixtures are not build inputs.
+/.agents
+/.codex
+/.aws
+/prototypes
+/scripts/fixtures
+/scripts/verify-theme-picker.mjs
+/scripts/verify-startup-readiness.mjs
+/scripts/verify-themed-cards.mjs

@@ -5,6 +5,7 @@ import { Icon } from "./icons";
 import { playback, usePlayback } from "./player";
 import { comparePopularity } from "../lib/engagement.mjs";
 import { compact, type Creator } from "./types";
+import { AppHandoff } from './app-handoff';
 
 function ArtistShuffle({ artist }: { artist: Creator }) {
   const { play } = useApp();
@@ -41,7 +42,7 @@ export function ArtistProfile({ username }: { username: string }) {
       <div className="profile-banner">
         <Art className="profile-banner-image" catalog={catalog} file={artist.banner || artist.tracks[0]?.artwork || artist.avatar} priority />
         <div className="profile-banner-controls">
-          <Button icon="back" label="Go back" className="profile-round" onClick={() => history.length > 1 ? history.back() : go("/")} />
+          <Button icon="back" label="Go back" className="profile-round" onClick={() => history.length > 1 ? history.back() : go("/")} /><AppHandoff route={location.pathname + location.search} />
           <button className="button profile-round" aria-label="Search this creator" aria-expanded={searchOpen} aria-controls="artist-search" onClick={() => { setTab("Music"); setSearchOpen(value => !value); }}><Icon name="search" /></button>
         </div>
       </div>

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { extractTrack, retainVideo, run, saveVideoPoster } from '../media.mjs';
 import { Store } from '../store.mjs';
 import { createApp } from '../app.mjs';
+import { videoContainerInfo } from '../video-container.mjs';
 
 test('the loading poster has the video orientation even when Instagram supplies a sideways thumbnail', async t => {
   const directory = mkdtempSync(path.join(tmpdir(), 'songify-orientation-'));
@@ -50,6 +51,36 @@ test('Reel covers retain video, strip audio, and support authenticated streaming
   assert.equal((await response.arrayBuffer()).byteLength, 100);
 });
 
+test('VP9 Reel imports produce native-playable H.264 covers at the original resolution', async t => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'songify-native-video-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const source = path.join(directory, 'source.mp4');
+  await run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=1', '-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '8', source]);
+  const file = await retainVideo({ artist: { username: 'creator' }, code: 'vp9' }, directory, undefined, source);
+  const { streams, format } = JSON.parse(await run('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', path.join(directory, file)]));
+  assert.equal(streams.length, 1, 'The cover must remain silent');
+  assert.equal(streams[0].codec_name, 'h264', 'An MP4 container alone does not make VP9 playable in AVPlayer');
+  assert.equal(streams[0].pix_fmt, 'yuv420p');
+  assert.deepEqual([streams[0].width, streams[0].height], [640, 360]);
+  assert.equal(streams[0].avg_frame_rate, '30/1');
+  assert.ok(Number(format.duration) >= 1);
+  assert.notEqual(file, 'creator-vp9.mp4', 'Changed encoding needs a new URL so existing cached failures are replaced');
+  const bytes = readFileSync(path.join(directory, file));
+  assert.deepEqual(videoContainerInfo(bytes.subarray(0, 32768)), { codec_name: 'h264', width: 640, height: 360, avcProfile: 100, compatible: true });
+  assert.equal(videoContainerInfo(bytes.subarray(0, 100)), null, 'Truncated metadata must not be classified as compatible');
+  assert.ok(bytes.indexOf('moov') < bytes.indexOf('mdat'), 'Playback metadata must precede the video payload');
+});
+
+test('compatible H.264 covers retain the original compressed video without quality loss', async t => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'songify-preserve-video-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const source = path.join(directory, 'source.mp4');
+  await run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=1', '-c:v', 'libx264', source]);
+  const file = await retainVideo({ artist: { username: 'creator' }, code: 'h264' }, directory, undefined, source);
+  const packets = file => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_packets', '-show_entries', 'packet=data_hash', '-show_data_hash', 'sha256', '-of', 'json', file], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(packets(path.join(directory, file))), JSON.parse(packets(source)));
+});
+
 test('a poster honors source display rotation exactly once, matching the retained video', async t => {
   const directory = mkdtempSync(path.join(tmpdir(), 'songify-display-rotation-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -65,4 +96,16 @@ test('a poster honors source display rotation exactly once, matching the retaine
   assert.equal(actual.length, expected.length);
   const difference = actual.reduce((sum, value, i) => sum + Math.abs(value - expected[i]), 0) / actual.length;
   assert.ok(difference < 8, `Poster and displayed video must agree; mean channel difference was ${difference}`);
+});
+
+test('imported posters preserve HD detail without enlarging low-resolution sources', async t => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'songify-poster-quality-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  for (const [width, height, expected] of [[1080, 1920, 1080], [1440, 1920, 1080], [360, 640, 360]]) {
+    const source = path.join(directory, `${width}.mp4`);
+    await run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=s=${width}x${height}:r=24:d=1`, '-c:v', 'libx264', '-preset', 'ultrafast', source]);
+    const poster = await saveVideoPoster(source, String(width), directory, 1);
+    const { streams: [image] } = JSON.parse(await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'json', path.join(directory, poster)]));
+    assert.equal(image.width, expected); assert.equal(image.height, expected);
+  }
 });

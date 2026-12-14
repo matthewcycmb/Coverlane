@@ -2,9 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 import { renderPlayer, webCatalog } from "../lib/player.mjs";
 
 const biography = "niche Michigan drummer\nContact: txzeyou@gmail.com / DM\n\nNew covers every week.\nThanks for listening.";
-const artist = { username: "bio_fixture", name: "Profile details", avatar: "/assets/coverlane-mark.png", biography,
+const artist = { username: "bio_fixture", name: "Profile details", avatar: "/assets/coverlane-mark-v2.png", biography,
   followers: "46.7K", monthlyListeners: 1, creatorPlaylists: [{ id: "curated", name: "Acoustic covers", trackIds: ["2", "1"] }],
-  tracks: [1, 2].map(n => ({ id: String(n), title: `Cover ${n}`, duration: 30, likeCount: 2000 - n, artwork: "/assets/coverlane-mark.png" })),
+  tracks: [1, 2].map(n => ({ id: String(n), title: `Cover ${n}`, duration: 30, likeCount: 2000 - n, artwork: "/assets/coverlane-mark-v2.png" })),
 };
 const catalog = { playlists: [artist, { ...artist, username: "four_stats", tiktokFollowers: 116600 }] };
 async function fixture(page: Page, baseURL: string) {

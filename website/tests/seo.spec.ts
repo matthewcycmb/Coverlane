@@ -85,7 +85,7 @@ test("brand search points to the player and policies remain accessible without b
   await expect(page).toHaveTitle("Coverlane - Web Player: Listen to Music Covers");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://coverlane.app/");
   const iconPath = await page.locator('link[rel="icon"]').getAttribute("href");
-  expect(iconPath).toBe("/assets/coverlane-mark.png");
+  expect(iconPath).toBe("/assets/coverlane-mark-v2.png");
   const icon = await request.get(iconPath!);
   expect(icon.status()).toBe(200);
   expect(icon.headers()["content-type"]).toContain("image/png");

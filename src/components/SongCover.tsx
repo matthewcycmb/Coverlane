@@ -26,6 +26,6 @@ export function SongCover({ track, size = 52, style, preview = false, visible = 
   const audioBusy = audio.playbackRequested && (!audio.status.isLoaded || audio.status.isBuffering);
   return <View testID="song-cover" style={[{ width: size, height: size, borderRadius: 7, overflow: 'hidden' }, style]}>
     <Artwork file={current.artwork} size={size} priority={selected || preview ? 'high' : artworkPriority} enabled={loadArtwork} style={{ borderRadius: 0 }} />
-    {videoFile && !audioBusy && visible && focused && foreground && (selected || preview) && <MotionCover key={videoFile} source={mediaUrl(videoFile)!} playing={selected ? audio.status.playing : preview} seconds={selected ? audio.status.currentTime : undefined} visible={presentationReady} priority={size} />}
+    {videoFile && !(selected && audio.status.didJustFinish) && !audioBusy && visible && focused && foreground && (selected || preview) && <MotionCover key={videoFile} source={mediaUrl(videoFile)!} playing={selected ? audio.status.playing : preview} seconds={selected ? audio.status.currentTime : undefined} visible={presentationReady} priority={size} />}
   </View>;
 }

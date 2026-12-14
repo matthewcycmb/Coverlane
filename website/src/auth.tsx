@@ -4,6 +4,7 @@ import { Icon } from "./icons";
 import { authCallbackUrl } from "./auth-intent";
 import { analyticsAuthStarted, track } from "./analytics";
 import { browserHandoffUrl, consumeBrowserHandoff, embeddedBrowser, externalBrowserLink, externalBrowserName, hasBrowserHandoff } from "./auth-browser";
+import { termsVersion } from './legal-acceptance';
 
 async function requestGoogleAuth() {
   const { error } = await supabase.auth.signInWithOAuth({
@@ -136,7 +137,7 @@ export function Auth({
           email,
           password,
           options: {
-            data: { display_name: name.trim() },
+            data: { display_name: name.trim(), terms_version: termsVersion },
             emailRedirectTo: authCallbackUrl(),
           },
         });
@@ -171,7 +172,7 @@ export function Auth({
   return (
     <div className="auth-page">
       <button className="brand" onClick={() => onNavigate("/")}>
-        <img src="/assets/coverlane-mark.png" alt="" />
+        <img src="/assets/coverlane-mark-v2.png" alt="" />
         Coverlane
       </button>
       <div className="auth-box">
@@ -255,7 +256,7 @@ export function Auth({
                 </div></div>
                 </div>
                 <p className="auth-consent">
-                  By continuing, you agree to our{" "}
+                  Coverlane’s{" "}
                   <a href="/terms/" target="_blank" rel="noreferrer">
                     Terms
                   </a>{" "}
@@ -263,7 +264,7 @@ export function Auth({
                   <a href="/privacy/" target="_blank" rel="noreferrer">
                     Privacy Policy
                   </a>
-                  .
+                  . New accounts review and accept the Terms after signing in.
                 </p>
                 <div className="auth-divider">or use your email</div>
               </>
@@ -327,7 +328,7 @@ export function Auth({
                 <label className="checkbox-label">
                   <input type="checkbox" required />{" "}
                   <span>
-                    I agree to the{" "}
+                    I am at least 13. I agree to the{" "}
                     <a href="/terms/" target="_blank" rel="noreferrer">
                       Terms
                     </a>{" "}
@@ -335,7 +336,7 @@ export function Auth({
                     <a href="/privacy/" target="_blank" rel="noreferrer">
                       Privacy Policy
                     </a>
-                    .
+                    . If I am below the age of majority where I live, my parent or guardian has reviewed and accepted the Terms with me.
                   </span>
                 </label>
               )}

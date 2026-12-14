@@ -11,7 +11,7 @@
     <meta property="og:description" content="{{TRACK_COUNT}} tracks. One artist worth keeping on repeat. Listen to {{DISPLAY_NAME}} on Coverlane.">
     {{SITE_META}}
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" type="image/png" href="/assets/coverlane.png">
+    <link rel="icon" type="image/png" href="/assets/coverlane-v2.png">
     <link rel="preload" as="image" href="{{HERO_IMAGE}}">
     <link rel="stylesheet" href="/styles.css">
     <title>{{DISPLAY_NAME}} · Coverlane</title>
@@ -41,7 +41,7 @@
         <img class="cover-image" src="{{HERO_IMAGE}}" width="600" height="600" alt="{{DISPLAY_NAME}} creator banner" fetchpriority="high">
         <div class="cover-shade"></div>
         <div class="cover-toolbar">
-          <a class="wordmark" href="/" aria-label="Coverlane home"><img src="/assets/coverlane.png" width="28" height="28" alt=""><span>Coverlane</span></a>
+          <a class="wordmark" href="/" aria-label="Coverlane home"><img src="/assets/coverlane-v2.png" width="28" height="28" alt=""><span>Coverlane</span></a>
           <span class="cover-caption">AN ARTIST WORTH REPEATING</span>
           <button class="round-button cover-search" id="open-search" aria-label="Search this artist’s tracks" aria-controls="track-search" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
         </div>
@@ -98,10 +98,10 @@
             <p class="stats-note">Profile details and songs update with this creator’s Coverlane catalog.</p>
           </section>
 
-          <aside class="listen-card"><div class="listen-card-symbol"><img src="/assets/coverlane.png" width="44" height="44" alt=""></div><h2>Found your next repeat?</h2><p>Take {{DISPLAY_NAME}}’s playlist with you on Coverlane.</p><a class="store-badge" href="{{APP_STORE_URL}}" aria-label="Download Coverlane on the App Store"><svg class="icon apple-icon" aria-hidden="true"><use href="#i-apple"/></svg><span><small>Download on the</small><strong>App Store</strong></span></a></aside>
+          <aside class="listen-card"><div class="listen-card-symbol"><img src="/assets/coverlane-v2.png" width="44" height="44" alt=""></div><h2>Found your next repeat?</h2><p>Take {{DISPLAY_NAME}}’s playlist with you on Coverlane.</p><a class="store-badge" href="{{APP_STORE_URL}}" aria-label="Download Coverlane on the App Store"><svg class="icon apple-icon" aria-hidden="true"><use href="#i-apple"/></svg><span><small>Download on the</small><strong>App Store</strong></span></a></aside>
         </section>
       </div>
-      <footer class="site-footer"><div><img src="/assets/coverlane.png" alt="" width="22" height="22"><strong>Coverlane</strong></div><span>Good music finds a way.</span><button class="text-button" id="footer-share"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>Share profile</button>{{LEGAL_LINKS}}</footer>
+      <footer class="site-footer"><div><img src="/assets/coverlane-v2.png" alt="" width="22" height="22"><strong>Coverlane</strong></div><span>Good music finds a way.</span><button class="text-button" id="footer-share"><svg class="icon" aria-hidden="true"><use href="#i-share"/></svg>Share profile</button>{{LEGAL_LINKS}}</footer>
     </main>
 
     <dialog class="action-dialog" id="action-dialog" aria-labelledby="dialog-title"><div class="dialog-handle"></div><button class="round-button dialog-close" id="close-dialog" aria-label="Close dialog"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button><div id="dialog-content"></div></dialog>

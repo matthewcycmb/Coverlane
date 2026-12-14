@@ -10,7 +10,15 @@ Deleting a public playlist keeps its songs. Deleting a song removes it from the 
 
 ## Granting access
 
-The developer can prepare a public creator profile without giving that creator access. An imported Instagram link does not prove ownership. After verifying the recipient, issue a private code against the hosted service:
+Open **[Manage creator access](https://coverlane.app/creator/access)** while signed
+in to Matthew's verified administrator account. Choose the creator, enter the
+recipient's exact Coverlane signup email, and grant access. The recipient opens
+**[Creator studio](https://coverlane.app/creator)** to edit the assigned profile.
+Google sign-in or a confirmed email signup is required. Grants can be prepared
+before signup; unverified accounts cannot use them. Revoke an assignment from the
+same page. This does not change the recipient's personal library or Instagram account.
+
+The developer can prepare a public creator profile without giving that creator access. An imported Instagram link does not prove ownership. The older native code flow also remains available for existing accounts:
 
 ```sh
 npm run admin -- --hosted invite christianlittleguitar
@@ -100,3 +108,74 @@ The SQL check rolls back its fixtures. The live check uses disposable verified a
 and private QA creator profiles, and removes accounts, grants, uploaded images and
 fixture audit entries in `finally`. Results are saved without credentials in
 `.data/creator-studio/live-verification.json`.
+
+## Native email-granted creator accounts (December 5, 2026)
+
+The app now exposes **Creator accounts** from the Profile menu, listener profile,
+and Settings in private TestFlight **1.0.0 (30)**. It lists the verified account's server-authorized creators. Selecting
+one makes the Profile tab its editable creator profile; **Use my listener profile**
+returns to the personal profile without changing likes, follows, or saved playlists.
+The last selection is remembered separately for each login. Administrators can
+manage all creators and see **Manage creator access**, with email assignment,
+confirmation, pending/active status, and revocation.
+
+Email-granted edits and photo uploads use the same `creator-console` JWT endpoint
+as the website. They never exchange a grant for a reusable creator credential.
+Permissions refresh when the app resumes and when Creator accounts opens; the
+server checks every operation regardless of the displayed list. Failed authorization
+clears the active editor. Requests from an earlier login or creator selection
+cannot replace the current profile. An open profile form stops saving if its
+account changes or access disappears. Private image previews are scoped to the
+current account and discarded on switching/sign-out.
+
+Existing native code-based ownership and its account-deletion flow remain supported.
+Email assignments grant profile/catalog editing; deleting the entire imported
+creator account remains with the existing owner/operator flow. No Instagram
+credentials, recipient passwords, emails, or admin secrets are bundled in the app.
+
+Local release evidence and test results for this integration are in
+`.data/creator-account-link/`. The explicit Christian Little assignment requested
+in this session was applied through the existing audited grant function, with the
+verified recipient and active assignment read back. Recipient details remain in
+private evidence, not this document.
+
+Verification passed: lint, typecheck, 331 application tests (one existing skip),
+eight WebKit mobile/desktop studio scenarios, 26 live permission checks, and the
+rolled-back SQL authorization suite. Two iPhone simulator flows cover exact-email
+grant/revoke, switching between creators, saving a creator profile, and returning
+to the unchanged listener profile. The simulator uses isolated service fixtures;
+the separate live checks verify the deployed authorization service with disposable
+accounts. A regression check covers foreground refresh during an in-flight edit.
+
+## Creator profile restoration and song ordering
+
+The Profile tab distinguishes a saved creator that is still loading from an
+explicit listener selection. Previously, it rendered the personal profile whenever
+`account` was null. Cold starts therefore flashed the personal profile during the
+access-list request and the subsequent creator-profile request, despite preserving
+the correct creator choice on disk. `profileReady` now waits for the selected
+creator's profile, scoped to the current login. A connection failure retains the
+selection and offers retry/account selection. Foreground refresh keeps the loaded
+creator visible; revoked access still clears the editor.
+
+Published songs in Manage songs have Newest, Oldest and Most liked controls.
+Newest is the default; dates use the original `publishedAt`, and Most liked uses
+`likeCount` with newest first for ties. Unknown values stay last. Sorting copies
+the displayed list without rewriting the public playlist, and song previews follow
+that displayed order. Creator profiles no longer show the Recent listening button.
+
+Regression coverage: `server/tests/creator-accounts.test.mjs` checks both phases
+of cold restoration, offline/retry, foreground refresh, listener selection and
+login isolation. `server/tests/creator-song-order.test.mjs` checks date/like order,
+missing metadata and catalog immutability. `tests/native/CreatorRefinementChecks.swift`
+uses an isolated account with delayed access/profile responses to exercise the
+actual screens and persisted selection in the iPhone simulator. The original
+screen failed this test by displaying `own-profile` before the creator loaded.
+Local evidence is saved in `.data/creator-studio-refinement/`.
+
+Verified locally: both iPhone simulator scenarios pass, including a second cold
+launch and foreground refresh. All 337 application tests pass (one existing skip),
+as do lint and TypeScript checks. These refinements shipped in private TestFlight
+**1.0.0 (31)**. Apple processing is VALID, beta review is APPROVED, and the build is
+IN_BETA_TESTING in Coverlane Device Testing, verified December 6 at 03:21 UTC.
+Release evidence is in `.data/testflight-creator-refinement-dec5/`.

@@ -9,15 +9,17 @@ import { usePlayer } from './player';
 
 // Only the focused screen's first two likely selections. Their prepared assets
 // are reused by new queue items; AVPlayerItems must not cross player ownership.
-export function useWarmAudio(first?: string, second?: string, username?: string) {
+export function useWarmAudio(first?: string, second?: string, username?: string | readonly string[]) {
   const { library } = useLibrary();
   const { prepareAudio } = usePlayer();
+  const creators = [...new Set((typeof username === 'string' ? [username] : username || []).filter(Boolean))].slice(0, 2).join(',');
   useFocusEffect(useCallback(() => {
-    if (!username) return;
-    prepareAudio(username);
-    const timer = setInterval(() => prepareAudio(username), 240000);
+    if (!creators) return;
+    const prepare = () => creators.split(',').forEach(prepareAudio);
+    prepare();
+    const timer = setInterval(prepare, 240000);
     return () => clearInterval(timer);
-  }, [username, prepareAudio]));
+  }, [creators, prepareAudio]));
   const manifest = library.playback;
   useFocusEffect(useCallback(() => {
     if (Platform.OS !== 'ios') return;

@@ -36,14 +36,16 @@ import { artistPlaylists, type ArtistPlaylist } from "./discovery";
 import { usePageMetadata } from "./metadata";
 import { HOME_INTRO } from "../lib/page-meta.mjs";
 import { comparePopularity, engagementCount, usesViews } from "../lib/engagement.mjs";
-import { loadCatalog } from "./catalog";
+import { loadCatalog, catalogCoversRoute, isDiscoveryRoute, routeCreator } from "./catalog";
 import { recordListener, useMonthlyListeners } from "./listeners";
 import { NativeHome, PersonalMixView } from "./home";
 import { ArtistProfile } from "./artist";
+import { AppHandoff } from "./app-handoff";
 import { MobileCreatorPlaylist } from "./playlist";
 import { CreatorStudio, CreatorEntry } from "./creator-studio";
 import { Leaderboard } from "./leaderboard";
 import { analyticsAuthCompleted, analyticsIdentity, analyticsNavigate, analyticsPage, track } from "./analytics";
+import { LegalAcceptance, termsVersion } from './legal-acceptance';
 
 type Dialog =
   | { kind: "gate"; track?: Track; queue?: Track[]; context?: string | null; preview?: boolean }
@@ -119,6 +121,7 @@ export default function App() {
     [catalogError, setCatalogError] = useState(boot.error || ""),
     [user, setUser] = useState<User | null>(null),
     [authReady, setAuthReady] = useState(false),
+    [needsTerms, setNeedsTerms] = useState(false),
     [dialog, setDialog] = useState<Dialog | null>(null),
     [toast, setToast] = useState(""),
     [busy, setBusy] = useState(false),
@@ -133,7 +136,7 @@ export default function App() {
   useEffect(() => { analyticsPage(route); }, [route]);
   useEffect(() => { if (dialog?.kind === "gate") track("signup_prompt_viewed", { reason: dialog.preview ? "preview" : "account_action" }); }, [dialog]);
   useEffect(() => {
-    if (catalog.playlists.length) {
+    if (catalog.playlists.length && !catalog.scope && !catalog.view) {
       try {
         sessionStorage.setItem(
           catalogCacheKey,
@@ -222,16 +225,28 @@ export default function App() {
       subscription.unsubscribe();
     };
   }, []);
-  async function refresh() {
+  const needsFullCatalog = !catalogCoversRoute(catalog, route);
+  const refreshScope = needsFullCatalog ? routeCreator(route) : catalog.scope;
+  const refreshView = !refreshScope && ((catalog.view === 'home' && !needsFullCatalog) || isDiscoveryRoute(route) && (catalog.scope || !catalog.playlists.length)) ? 'home' : undefined;
+  const catalogRequest = useRef(0);
+  const catalogLoaded = useRef(!!boot.catalog);
+  const refresh = useCallback(async () => {
+    const request = ++catalogRequest.current;
     try {
-      setCatalog(await loadCatalog());
+      const fresh = await loadCatalog(refreshScope, refreshView);
+      if (request !== catalogRequest.current) return;
+      catalogLoaded.current = true;
+      // A slow profile refresh must not replace a full catalog loaded meanwhile.
+      setCatalog(current => !current.scope && !current.view && current.playlists.length && fresh.scope ? current : fresh);
       setCatalogError("");
     } catch (e) {
-      setCatalogError(errorText(e));
+      if (request === catalogRequest.current) setCatalogError(errorText(e));
     }
-  }
+  }, [refreshScope, refreshView]);
   useEffect(() => {
-    if (!boot.catalog) void Promise.resolve().then(refresh);
+    if (!catalogLoaded.current || needsFullCatalog) void Promise.resolve().then(refresh);
+  }, [needsFullCatalog, refresh]);
+  useEffect(() => {
     const visibility = () => {
       if (document.visibilityState === "visible") void refresh();
     };
@@ -241,7 +256,7 @@ export default function App() {
       window.removeEventListener("focus", visibility);
       clearInterval(timer);
     };
-  }, []);
+  }, [refresh]);
   const creators = useMemo(
     () =>
       catalog.playlists.map((p) => ({
@@ -267,9 +282,11 @@ export default function App() {
   const publicPlaylists = useMemo(() => artistPlaylists(creators), [creators]);
   useEffect(() => {
     const current = playback.state.track;
-    if (current && catalog.playlists.length && !byKey.has(trackKey(current)))
+    // A discovery sample or a different creator cannot prove a playing song was
+    // removed. Only a complete read covering that song may stop playback.
+    if (current && !catalog.view && (!catalog.scope || catalog.scope === current.username) && (catalog.playlists.length || catalog.scope) && !byKey.has(trackKey(current)))
       playback.reset();
-  }, [byKey, catalog.playlists.length]);
+  }, [byKey, catalog.playlists.length, catalog.scope, catalog.view]);
   useEffect(() => {
     const theme = library.data.profile?.theme || "dark";
     const media = matchMedia("(prefers-color-scheme: light)");
@@ -343,6 +360,8 @@ export default function App() {
         data: { session },
       } = await supabase.auth.getSession();
       if (!session) return;
+      if (session.user.user_metadata?.terms_version !== termsVersion) { setNeedsTerms(true); return; }
+      setNeedsTerms(false);
       playback.setPreview(false);
       setUser(session.user);
       analyticsIdentity(session.user.id);
@@ -521,7 +540,7 @@ export default function App() {
   else content = <Home />;
   return (
     <C.Provider value={value}>
-      {authMode ? (
+      {needsTerms && user ? <LegalAcceptance key={user.id} onDone={() => void authDone()} /> : authMode ? (
         <Auth
           key={authMode}
           mode={authMode}
@@ -540,7 +559,7 @@ export default function App() {
                 href="/"
                 aria-label="Coverlane home"
               >
-                <img src="/assets/coverlane-mark.png" alt="" />
+                <img src="/assets/coverlane-mark-v2.png" alt="" />
                 <span>
                   Coverlane<span className="brand-dot">.</span>
                 </span>
@@ -554,7 +573,7 @@ export default function App() {
               />
               {!mobile && searchForm}
               <nav className="account-nav">
-                <span className="app-coming-soon">App Coming Soon</span>
+                <AppHandoff key={route} route={route} />
                 {user ? (
                   <>
                     <button
@@ -638,15 +657,15 @@ export default function App() {
                   <button onClick={() => void refresh()}>Retry</button>
                 </div>
               )}
-              {!creators.length &&
+              {(needsFullCatalog || (!creators.length && !catalog.scope &&
               !catalogError &&
-              !["profile", "settings", "library"].includes(section[0]) ? (
+              !["profile", "settings", "library"].includes(section[0]))) ? (catalogError ? null : (
                 <div className="skeleton-grid" role="status" aria-label="Loading music">
                   {Array.from({ length: 12 }, (_, i) => (
                     <div key={i} />
                   ))}
                 </div>
-              ) : (
+              )) : (
                 content
               )}
             </main>
@@ -785,6 +804,8 @@ export function Footer() {
   return (
     <nav className="site-links" aria-label="Legal">
       <a href="/privacy/">Privacy</a>
+      <a href="/cookies/">Cookies</a>
+      <button type="button" className="privacy-settings-control" data-privacy-choices>Privacy choices</button>
       <a href="/terms/">Terms</a>
       <a href="/copyright/">Copyright</a>
       <a href="/support/">Support</a>

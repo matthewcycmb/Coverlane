@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { renderPlayer, webCatalog } from '../lib/player.mjs';
 import { mockPreviews, finishGuestPreview } from './preview-fixture';
-const artist = { username:'preview_artist',name:'Preview artist',avatar:'/assets/coverlane-mark.png',followers:'10K',monthlyListeners:1,creatorPlaylists:[],tracks:[1,2].map(id=>({id:String(id),title:`Preview song ${id}`,duration:65,likeCount:2000,artwork:'/assets/coverlane-mark.png'})) };
+const artist = { username:'preview_artist',name:'Preview artist',avatar:'/assets/coverlane-mark-v2.png',followers:'10K',monthlyListeners:1,creatorPlaylists:[],tracks:[1,2].map(id=>({id:String(id),title:`Preview song ${id}`,duration:65,likeCount:2000,artwork:'/assets/coverlane-mark-v2.png'})) };
 const catalog={playlists:[artist]};
 test.beforeEach(async ({page,baseURL})=>{
   await page.route(`${baseURL}/**`,async route=>{
@@ -24,7 +24,9 @@ test('guests listen immediately, stop at 30 seconds, and can replay or choose an
   await finishGuestPreview(page);
   await expect(page.getByRole('heading',{name:'Keep listening with a free account'})).toBeVisible();
   expect(await page.evaluate(()=>(window as any).__previewAudio[0].paused)).toBe(true);
-  expect(previews).toEqual(['1']);
+  // The next preview may be prepared, but it must never autoplay past the gate.
+  await expect.poll(()=>previews).toEqual(['1','2']);
+  await expect(page.locator('.current-title')).toContainText('Preview song 1');
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Play Preview song 1',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>(window as any).__previewAudio[0].currentTime)).toBeLessThan(2);
@@ -45,8 +47,9 @@ test('guest save and follow still require an account',async({page,isMobile})=>{
     await page.getByRole('button',{name:'Open now playing',exact:true}).click();
     await page.getByRole('button',{name:'Save current song to playlist',exact:true}).click();
   } else await page.getByRole('button',{name:'Save current song',exact:true}).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('dialog').getByRole('button',{name:'Sign up for free'})).toBeVisible();
+  const signup = page.getByRole('dialog', { name: 'Start listening with a free Coverlane account', exact: true });
+  await expect(signup).toBeVisible();
+  await expect(signup.getByRole('button',{name:'Sign up for free'})).toBeVisible();
 });
 test('the selected player and navigation stay joined through viewport resizing and scrolling',async({page,isMobile})=>{
   test.skip(!isMobile,'Mobile browser dock');

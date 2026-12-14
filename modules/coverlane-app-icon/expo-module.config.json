@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["CoverlaneAppIconModule"] },
+  "android": { "modules": ["expo.modules.coverlaneappicon.CoverlaneAppIconModule"] }
+}

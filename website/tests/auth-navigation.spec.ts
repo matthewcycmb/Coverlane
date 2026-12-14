@@ -1,13 +1,14 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { captureAudio, finishGuestPreview, serveWave } from "./preview-fixture";
 import { renderPlayer, webCatalog } from "../lib/player.mjs";
+import legal from '../legal.config.json' with { type: 'json' };
 
 const artist = {
-  username: "auth_return_artist", name: "Return artist", avatar: "/assets/coverlane-mark.png",
+  username: "auth_return_artist", name: "Return artist", avatar: "/assets/coverlane-mark-v2.png",
   followers: "10K", monthlyListeners: 5, creatorPlaylists: [],
   tracks: Array.from({ length: 24 }, (_, i) => ({
     id: String(i + 1), title: `Return song ${String(i + 1).padStart(2, "0")}`,
-    artwork: "/assets/coverlane-mark.png", duration: 30, likeCount: 24000 - i,
+    artwork: "/assets/coverlane-mark-v2.png", duration: 30, likeCount: 24000 - i,
   })),
 };
 const catalog = { playlists: [artist] };
@@ -15,10 +16,13 @@ const profilePath = `/artist/${artist.username}/?view=songs&source=creator`;
 const user = {
   id: "11111111-2222-4333-8444-555555555555", aud: "authenticated", role: "authenticated",
   email: "auth-navigation@example.invalid", app_metadata: { provider: "email", providers: ["email"] },
-  user_metadata: { display_name: "Navigation check" }, created_at: "2026-12-02T00:00:00Z",
+  user_metadata: { display_name: "Navigation check", terms_version: legal.termsVersion }, created_at: "2026-12-02T00:00:00Z",
 };
 
-async function fixture(context: BrowserContext, origin: string, options: { confirmEmail?: boolean; streamError?: boolean; rejectFirstPassword?: boolean } = {}) {
+async function fixture(context: BrowserContext, origin: string, options: { confirmEmail?: boolean; streamError?: boolean; rejectFirstPassword?: boolean; needsTerms?: boolean } = {}) {
+  await context.addInitScript(() => localStorage.setItem('coverlane-analytics-opt-out', '1'));
+  let account = {...user, user_metadata: {...user.user_metadata, terms_version: options.needsTerms ? '' : legal.termsVersion}};
+  const acknowledgments: any[] = [];
   await captureAudio(context);
   const streams: string[] = [], confirmations: string[] = [];
   let rejectedPassword = false;
@@ -26,7 +30,7 @@ async function fixture(context: BrowserContext, origin: string, options: { confi
   const jwt = [
     { alg: "HS256", typ: "JWT" }, { sub: user.id, aud: "authenticated", role: "authenticated", exp: expires },
   ].map(value => Buffer.from(JSON.stringify(value)).toString("base64url")).join(".") + ".test-signature";
-  const session = { access_token: jwt, refresh_token: "fixture-refresh", token_type: "bearer", expires_in: 3600, expires_at: expires, user };
+  const session = { access_token: jwt, refresh_token: "fixture-refresh", token_type: "bearer", expires_in: 3600, expires_at: expires, user: account };
   await context.route(`${origin}/**`, async route => {
     const url = new URL(route.request().url());
     if (url.pathname === "/api/catalog") return route.fulfill({ json: webCatalog(catalog) });
@@ -55,7 +59,13 @@ async function fixture(context: BrowserContext, origin: string, options: { confi
       confirmations.push(url.searchParams.get("redirect_to") || "");
       return route.fulfill({ json: {} });
     }
-    if (url.pathname === "/auth/v1/user") return route.fulfill({ json: user });
+    if (url.pathname === "/auth/v1/user") {
+      if (route.request().method() === 'PUT') {
+        const body = route.request().postDataJSON(); acknowledgments.push(body);
+        account = {...account, user_metadata: {...account.user_metadata, ...body.data}};
+      }
+      return route.fulfill({ json: account });
+    }
     if (url.pathname === "/rest/v1/rpc/cl_listener_library") return route.fulfill({ json: {
       profile: null, playlists: [], likes: [], follows: [], history: [], searches: [],
     } });
@@ -67,8 +77,26 @@ async function fixture(context: BrowserContext, origin: string, options: { confi
     }
     return route.fulfill({ json: {} });
   });
-  return { streams, confirmations };
+  return { streams, confirmations, acknowledgments };
 }
+
+test('an account without current terms requires an explicit acknowledgment before returning to music', async ({page, context, baseURL}, testInfo) => {
+  const {acknowledgments, streams} = await fixture(context, baseURL!, {needsTerms:true});
+  await page.goto('/login');
+  await page.locator('input[type=email]').fill('auth-navigation@example.invalid');
+  await page.locator('input[type=password]').fill('Fixture-password-123');
+  await page.locator('form').getByRole('button',{name:'Log in',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Before you continue'})).toBeVisible();
+  await expect(page.locator('.legal-acceptance .checkbox-label span')).toHaveCSS('font-size','14px');
+  await page.screenshot({path:testInfo.outputPath('legal-acceptance.png')});
+  await page.getByRole('button',{name:'Agree and continue'}).click();
+  expect(acknowledgments).toEqual([]); expect(streams).toEqual([]);
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button',{name:'Agree and continue'}).click();
+  await expect(page.getByRole('heading',{name:'Before you continue'})).toHaveCount(0);
+  expect(acknowledgments).toHaveLength(1);
+  expect(acknowledgments[0].data).toEqual({terms_version:legal.termsVersion});
+});
 
 async function enterFromSong(page: Page, mode: "login" | "signup", route = profilePath) {
   await page.goto(route);

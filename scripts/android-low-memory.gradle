@@ -1,0 +1,13 @@
+// Limit Ninja as well as Gradle. Gradle's worker limit alone does not limit the
+// number of C++ compiler processes, which can exhaust an 8 GB Mac's swap disk.
+allprojects { target ->
+    ['com.android.application', 'com.android.library'].each { pluginId ->
+        target.plugins.withId(pluginId) {
+            target.android.defaultConfig.externalNativeBuild.cmake.arguments.addAll([
+                '-DCMAKE_JOB_POOLS=coverlane_compile=2;coverlane_link=1',
+                '-DCMAKE_JOB_POOL_COMPILE=coverlane_compile',
+                '-DCMAKE_JOB_POOL_LINK=coverlane_link'
+            ])
+        }
+    }
+}

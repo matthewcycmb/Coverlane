@@ -54,13 +54,13 @@ test("most loved playlists open public top-15 collections and preview playback",
   // or new imports. live-catalog.spec.ts separately checks the hosted catalog.
   const rankedTracks = Array.from({ length: 16 }, (_, index) => ({
     id: `views-${index}`, title: `Viewed cover ${index + 1}`,
-    artwork: "/assets/coverlane-mark.png", duration: 30,
+    artwork: "/assets/coverlane-mark-v2.png", duration: 30,
     likeCount: null, viewCount: 100000 - index * 1000,
   }));
   const catalog = { playlists: [
-    { username: "ordinary_artist", name: "Likes artist", avatar: "/assets/coverlane-mark.png", monthlyListeners: 0, creatorPlaylists: [],
+    { username: "ordinary_artist", name: "Likes artist", avatar: "/assets/coverlane-mark-v2.png", monthlyListeners: 0, creatorPlaylists: [],
       tracks: [{ ...rankedTracks[0], id: "liked", title: "Liked cover", likeCount: 90000, viewCount: 99999999 }] },
-    { username: "_bloodydrums_", name: "Views artist", avatar: "/assets/coverlane-mark.png", monthlyListeners: 0, creatorPlaylists: [],
+    { username: "_bloodydrums_", name: "Views artist", avatar: "/assets/coverlane-mark-v2.png", monthlyListeners: 0, creatorPlaylists: [],
       tracks: [...rankedTracks].reverse() },
   ] };
   await page.route("http://127.0.0.1:4173/**", async route => {
@@ -69,7 +69,7 @@ test("most loved playlists open public top-15 collections and preview playback",
     if (route.request().isNavigationRequest()) return route.fulfill({ contentType: "text/html", body: await renderPlayer({ catalog, pathname: url.pathname, search: url.search }) });
     return route.continue();
   });
-  await page.route("**/functions/v1/songify/media/**", route => route.fulfill({ path: "website/assets/coverlane-mark.png" }));
+  await page.route("**/functions/v1/songify/media/**", route => route.fulfill({ path: "website/assets/coverlane-mark-v2.png" }));
   const streams: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("/web-player/stream")) streams.push(request.url());

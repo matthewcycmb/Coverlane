@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n';
 import { memo, useEffect, useRef } from 'react';
 import { Animated, Pressable } from 'react-native';
 import { router } from 'expo-router';
@@ -7,7 +8,8 @@ import { useMotionValue, nativeAnimation } from '../lib/motion';
 import { Icon, useTheme } from './ui';
 import type { Playlist, Track } from '../lib/types';
 
-export const SaveSongButton = memo(function SaveSongButton({ artist, track, label = 'Save song' }: { artist: Playlist; track: Track; label?: string }) {
+export const SaveSongButton = memo(function SaveSongButton({ artist, track, label = 'Save song', color = '#fff', selectedColor }: { artist: Playlist; track: Track; label?: string; color?: string; selectedColor?: string }) {
+  const { t } = useI18n();
   const { colors } = useTheme();
   const collections = useCollections(); const { reduceMotion } = usePreferences();
   const ref = trackRef(artist, track);
@@ -23,5 +25,5 @@ export const SaveSongButton = memo(function SaveSongButton({ artist, track, labe
       router.push({ pathname: '/save-to-playlist', params: { username: ref.username, trackId: ref.trackId, quick: '1' } });
     }, reduceMotion ? 0 : 180);
   };
-  return <Pressable pointerEvents="box-only" accessibilityRole="button" accessibilityLabel={liked ? `${label}: saved` : `${label}: add to Liked Songs`} onPress={save} hitSlop={6} style={{ width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }}><Animated.View pointerEvents="none" style={{ transform: [{ scale }] }}><Icon name={liked ? 'checkmark-circle' : 'add-circle-outline'} size={30} color={liked ? colors.blue : '#fff'} /></Animated.View></Pressable>;
+  return <Pressable pointerEvents="box-only" accessibilityRole="button" accessibilityLabel={t(liked ? '{label}: saved' : '{label}: add to Liked Songs', { label: t(label) })} onPress={save} hitSlop={6} style={{ width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }}><Animated.View pointerEvents="none" style={{ transform: [{ scale }] }}><Icon name={liked ? 'checkmark-circle' : 'add-circle-outline'} size={30} color={liked ? selectedColor ?? colors.blue : color} /></Animated.View></Pressable>;
 });

@@ -10,7 +10,7 @@ export function homeHandler(load = fetchCatalog) {
     res.flushHeaders?.();
     try {
       res.end(
-        await renderCatalogChunk({ catalog: await load("/api/web-library"), search }),
+        await renderCatalogChunk({ catalog: await load("/api/web-library?view=home"), search }),
       );
     } catch {
       res.end(

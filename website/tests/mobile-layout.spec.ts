@@ -2,10 +2,10 @@ import { test, expect, type Page } from "@playwright/test";
 import { renderPlayer, webCatalog } from "../lib/player.mjs";
 
 const artist = {
-  username: "mobile_layout_artist", name: "Mobile layout artist", avatar: "/assets/coverlane-mark.png",
+  username: "mobile_layout_artist", name: "Mobile layout artist", avatar: "/assets/coverlane-mark-v2.png",
   followers: "30.9K", monthlyListeners: 8,
   creatorPlaylists: [{ id: "favorites", name: "Favorite acoustic covers", trackIds: ["2", "1"] }],
-  tracks: Array.from({ length: 24 }, (_, i) => ({ id: String(i + 1), title: `Layout song ${i + 1}`, artwork: "/assets/coverlane-mark.png", duration: 30, likeCount: 2400 - i })),
+  tracks: Array.from({ length: 24 }, (_, i) => ({ id: String(i + 1), title: `Layout song ${i + 1}`, artwork: "/assets/coverlane-mark-v2.png", duration: 30, likeCount: 2400 - i })),
 };
 const catalog = { playlists: [artist] };
 
@@ -61,6 +61,12 @@ test("mobile scrolling belongs to the document and the bar follows viewport chan
   test.skip(!isMobile, "Desktop keeps its independently scrolling panels");
   await page.goto(`/artist/${artist.username}/`);
   await expect(page.getByRole("heading", { name: "Popular", exact: true })).toBeVisible();
+  // Only the document owns vertical scrolling. Let the browser provide
+  // natural vertical edge bounce and pass body swipes through to the document.
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "auto");
+  await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "auto");
+  await expect(page.locator("body")).toHaveCSS("overflow-y", "visible");
+  await expect(page.locator("body")).toHaveCSS("overscroll-behavior-y", "auto");
   await page.evaluate(() => window.scrollTo({ top: 400, behavior: "instant" }));
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(400);
   expect(await page.locator("main").evaluate(el => el.scrollTop)).toBe(0);

@@ -1,8 +1,8 @@
-import { mkdtemp, rm, stat, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, stat, readFile, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { meetsDurationMinimum } from '../supabase/functions/_shared/catalog.mjs';
+import { meetsDurationMinimum, withCreatorPolicy } from '../supabase/functions/_shared/catalog.mjs';
 import { extractTrack } from './media.mjs';
 import { PublicReelProvider } from './public-reel-provider.mjs';
 
@@ -13,7 +13,12 @@ export function createSyncClient({ url, token, fetcher = fetch, sleep = delay })
     const retrySafe=['ready','upload','heartbeat','health'].includes(action);
     for(let attempt=0; ; attempt++) {
       try {
-        const response = await fetcher(endpoint.href, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...payload }), signal: AbortSignal.timeout(30000) });
+        // Older checkpoints may end a truncated title halfway through an emoji.
+        // PostgreSQL JSON rejects lone surrogates; normalize transport text while
+        // preserving the original checkpoint and complete Unicode characters.
+        const body = JSON.stringify({ action, ...payload }, (_key, value) => typeof value === 'string'
+          ? value.replace(/[\uD800-\uDBFF]$/u, '').toWellFormed() : value);
+        const response = await fetcher(endpoint.href, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(30000) });
         let result;
         try { result=await response.json(); }
         catch(error) { if(response.ok) throw error; result={}; }
@@ -31,6 +36,15 @@ export function createSyncClient({ url, token, fetcher = fetch, sleep = delay })
 }
 
 export async function uploadProcessed(track, directory, uploads, { fetcher = fetch, signal, sleep = delay } = {}) {
+  const videoFile = uploads.video?.file;
+  // The converter versions repaired local videos, while sync publication uses
+  // filenames reserved by the backend. Keep the converted bytes and align only
+  // this exact same-Reel variant with its reserved upload destination.
+  if (typeof videoFile === 'string' && path.basename(videoFile) === videoFile && videoFile.endsWith('.mp4')
+    && track.video === `${videoFile.slice(0, -4)}-playback-v2.mp4`) {
+    await rename(path.join(directory, track.video), path.join(directory, videoFile));
+    track.video = videoFile;
+  }
   for (const [kind, type] of [['audio','audio/mp4'],['video','video/mp4'],['artwork','image/jpeg']]) {
     const upload = uploads[kind];
     if (!track[kind] || track[kind] !== upload?.file || path.basename(track[kind]) !== track[kind]) throw new Error('Processed media is incomplete.');
@@ -124,7 +138,7 @@ export async function syncCreator(source, {
       try {
         const uploads = await call('upload', { code: media.code });
         const track = await extract(media, directory, signal);
-        if (!meetsDurationMinimum(track)) {
+        if (!meetsDurationMinimum(withCreatorPolicy(track, source.username))) {
           if (!Number.isFinite(track.duration) || track.duration <= 0) throw new Error('Invalid measured audio duration.');
           await call('duration-excluded', { code: media.code, duration: track.duration });
           stats.excluded++; continue;

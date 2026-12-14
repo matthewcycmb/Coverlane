@@ -15,6 +15,13 @@ test('interrupted selection resumes exactly and completed listeners stay out of 
   assert.equal(onboardingDestination({step: 'complete', completed_at: '2026-12-01'}), null);
   assert.deepEqual(resumedSelections({step: 'styles', artists: ['a','b','c'], sounds: ['electric','remixes']}), {artists: ['a','b','c'], sounds: ['guitar','remix']});
 });
+test('saved language-step progress resumes at the playlist with artist and cover choices intact', () => {
+  const progress = { step: 'languages', artists: ['a', 'b', 'c', 'a'], sounds: ['electric', 'remixes'] };
+  assert.equal(onboardingDestination(progress), 'playlist');
+  assert.deepEqual(resumedSelections(progress), { artists: ['a', 'b', 'c'], sounds: ['guitar', 'remix'] });
+  assert.equal(progress.step, 'languages', 'Reading an old record must not mutate it');
+  assert.equal(onboardingDestination({ ...progress, completed_at: '2026-12-06' }), null);
+});
 test('functional selection updates preserve a burst of taps and normalize legacy styles', () => {
   let state = {artists: [], sounds: ['electric']};
   const updates = ['a','b','c','b'].map(value => draft => toggleSelection(draft, 'artists', value));

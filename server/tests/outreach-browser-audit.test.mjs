@@ -20,3 +20,19 @@ test('silent Reel exclusion requires matching public owner evidence and unchange
   fs.writeFileSync(file,JSON.stringify({...evidence,hasAudio:true}));assert.throws(()=>validateBrowserAudit(a,username,{evidenceRoot:root}));
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+test('private-source collaboration exclusions require exact owner evidence and preserve every discovered code',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'coverlane-browser-private-source-'));
+ const code='ExtendedCode_12345678901234567890';
+ try{
+  fs.mkdirSync(path.join(root,username));
+  const file=path.join(root,username,`source-check-${code}.json`);
+  const evidence={username,code,status:200,sourceUrl:`https://www.instagram.com/reel/${code}/`,sourceOwner:{username:'private_poster',isPrivate:true},authors:[{username:'private_poster',isPrivate:true},{username}],checkedAt:'2026-12-03T10:05:00Z'};
+  const a=fresh();a.reels=[];a.profile.codes=[code];
+  const save=e=>{fs.writeFileSync(file,JSON.stringify(e));a.sourceExcluded=[{code,reason:'private_source',evidenceFile:file,sha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex')}];};
+  save(evidence);assert.equal(validateBrowserAudit(a,username,{evidenceRoot:root}).totalDiscovered,1);
+  for(const change of [{sourceOwner:{username:'private_poster',isPrivate:false}},{sourceOwner:{username:'other',isPrivate:true}},{authors:[{username:'private_poster',isPrivate:true}]},{authors:[{username}]},{sourceUrl:'https://example.com/'},{status:403}]){
+   save({...evidence,...change});assert.throws(()=>validateBrowserAudit(a,username,{evidenceRoot:root}));
+  }
+  save(evidence);a.profile.codes=[];assert.throws(()=>validateBrowserAudit(a,username,{evidenceRoot:root}));
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

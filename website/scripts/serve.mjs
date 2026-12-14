@@ -9,6 +9,7 @@ import app from '../api/app.js';
 import catalog from '../api/catalog.js';
 import playlist from '../api/playlist.js';
 import leaderboard from '../api/leaderboard.js';
+import open from '../api/open.js';
 
 const root = path.resolve(fileURLToPath(new URL('../dist/', import.meta.url)));
 const port = Number(process.env.SONGIFY_WEBSITE_PORT || 4173);
@@ -18,6 +19,7 @@ const server = createServer(async (request, response) => {
   try {
     if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405, { Allow: 'GET, HEAD' }); response.end(); return; }
     const pathname = decodeURIComponent(new URL(request.url || '/', 'http://localhost').pathname);
+    if (/^\/open\/?$/.test(pathname)) return open(request, response);
     if(pathname==='/api/catalog')return await catalog(request,response);
     if(/^\/playlist\/artist\/[^/]+\/?$/.test(pathname))return await playlist(request,response);
     if(/^\/(creator|search|library|playlist|mix|profile|settings|login|signup|reset|recover|auth|shared)(\/|$)/.test(pathname))return await app(request,response);
@@ -35,7 +37,7 @@ const server = createServer(async (request, response) => {
     }
     if (!details.isFile()) throw new Error('Not a file');
     const body = await readFile(file);
-    response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Content-Length': body.length, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+    response.writeHead(200, { 'Content-Type': pathname === '/.well-known/apple-app-site-association' ? 'application/json' : types[path.extname(file)] || 'application/octet-stream', 'Content-Length': body.length, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
     response.end(request.method === 'HEAD' ? undefined : body);
   } catch { response.writeHead(404, { 'Content-Type': 'text/plain' }); response.end('Not found'); }
 });

@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { renderPlayer, webCatalog } from '../lib/player.mjs';
 import { captureAudio, serveWave } from './preview-fixture';
-const artist={username:'monthly_artist',name:'Monthly artist',avatar:'/assets/coverlane-mark.png',monthlyListeners:7,followers:'10K',creatorPlaylists:[],tracks:[1,2].map(id=>({id:String(id),title:`Monthly song ${id}`,duration:30,likeCount:2000,artwork:'/assets/coverlane-mark.png'}))};
+const artist={username:'monthly_artist',name:'Monthly artist',avatar:'/assets/coverlane-mark-v2.png',monthlyListeners:7,followers:'10K',creatorPlaylists:[],tracks:[1,2].map(id=>({id:String(id),title:`Monthly song ${id}`,duration:30,likeCount:2000,artwork:'/assets/coverlane-mark-v2.png'}))};
 const catalog={playlists:[artist]};
 async function setup(page:Page,origin:string,signedIn=false) {
   await captureAudio(page);

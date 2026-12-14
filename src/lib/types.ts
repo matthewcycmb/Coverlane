@@ -1,4 +1,7 @@
 export type Track = {
+  source?: 'upload';
+  uploadId?: string;
+  originalArtist?: string;
   viewCount?: number | null;
   rankingMetric?: 'views' | 'likes';
   music?: import('../../supabase/functions/_shared/music-profile').MusicProfile;

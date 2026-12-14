@@ -1,13 +1,15 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import type { ImportJob, Library, Playlist, MediaManifest } from './types';
+import { translateDevice } from './i18n';
+import { apiBaseURL } from './api-url';
 
 function host() {
   if (Platform.OS === 'web' && typeof window !== 'undefined') return window.location.hostname;
   return Constants.expoConfig?.hostUri?.split(':')[0] || 'localhost';
 }
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || `http://${host()}:${process.env.EXPO_PUBLIC_API_PORT || '8787'}`;
+export const API_URL = apiBaseURL({ configured: process.env.EXPO_PUBLIC_API_URL, platform: Platform.OS, development: __DEV__, hostname: host(), port: process.env.EXPO_PUBLIC_API_PORT });
 const token = process.env.EXPO_PUBLIC_API_TOKEN || '';
 
 let creatorSession: string | null = null;
@@ -63,4 +65,6 @@ export const api = {
 
 export const mediaUrl = (file?: string | null) => file ? `${API_URL}/media/${encodeURIComponent(file)}?token=${encodeURIComponent(token)}${creatorSession ? `&creator=${encodeURIComponent(creatorSession)}` : ""}` : undefined;
 export const clockTime = (seconds: number) => `${Math.floor((Number.isFinite(seconds) ? seconds : 0) / 60)}:${String(Math.floor((Number.isFinite(seconds) ? seconds : 0) % 60)).padStart(2, '0')}`;
-export const totalTime = (seconds: number) => seconds >= 3600 ? `${Math.floor(seconds / 3600)} hr ${Math.floor(seconds % 3600 / 60)} min` : `${Math.max(1, Math.floor(seconds / 60))} min`;
+export const totalTime = (seconds: number) => seconds >= 3600
+  ? translateDevice('{hours} hr {minutes} min', { hours: Math.floor(seconds / 3600), minutes: Math.floor(seconds % 3600 / 60) })
+  : translateDevice('{minutes} min', { minutes: Math.max(1, Math.floor((Number.isFinite(seconds) ? seconds : 0) / 60)) });

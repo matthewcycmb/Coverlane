@@ -16,9 +16,10 @@ function harness() {
     play() { calls.push(['play']); }, pause() { calls.push(['pause']); },
     clear() { calls.push(['clear']); }, add(source) { calls.push(['add', source]); },
     skipTo(index) { calls.push(['skip', index]); this.currentIndex = index; },
-    next() { calls.push(['next']); this.currentIndex++; },
+    next() { calls.push(['next']); if (this.currentIndex < 451) this.currentIndex++; else if (this.loop === 'all') this.currentIndex = 0; },
     previous() { calls.push(['previous']); this.currentIndex = Math.max(0, this.currentIndex - 1); },
     replaceSources(sources, index) { calls.push(['replaceSources', sources, index]); this.currentIndex = index; },
+    replaceUpcoming(sources) { calls.push(['replaceUpcoming', sources]); },
     setActiveForLockScreen() {}, seekTo: async () => {},
   };
   const status = { currentIndex: 0, playing: false, playWhenReady: false, isLoaded: false, isBuffering: true, currentTime: 0, duration: 0, trackCount: 452, loop: 'none' };
@@ -207,6 +208,47 @@ test('Previous while a new song is pending does not use the old song timestamp',
   h.render(); h.render().next(); h.render().previous();
   assert.equal(h.render().track.id, '0');
   assert.equal(h.calls.at(-1)[0], 'previous');
+});
+
+for (const finished of [false, true]) {
+  test(`Next wraps the last non-shuffled track to the first${finished ? ' after completion' : ' while playing'}`, () => {
+    const h = harness(); h.render().play(h.playlist, 451, false);
+    Object.assign(h.status, { currentIndex: 451, sourceUri: 'https://example.test/451.m4a', isLoaded: !finished, isBuffering: false, playing: !finished, playWhenReady: !finished, didJustFinish: finished, currentTime: 44, duration: 44 });
+    Object.assign(h.native, { currentIndex: 451, playing: !finished, playWhenReady: !finished });
+    h.render(); h.render();
+    h.render().next();
+    assert.equal(h.native.currentIndex, 0);
+    assert.equal(h.render().track.id, '0');
+    assert.equal(h.render().status.currentTime, 0);
+    assert.equal(h.render().playbackRequested, true, 'An explicit Next after completion starts the first song');
+    assert.equal(h.native.loop, 'none', 'Manual wrap must not silently enable automatic repeat');
+  });
+}
+
+test('Next from a paused final track wraps while preserving Pause', () => {
+  const h = harness(); h.render().play(h.playlist, 451, false);
+  Object.assign(h.status, { currentIndex: 451, sourceUri: 'https://example.test/451.m4a', isLoaded: true, isBuffering: false, playing: true, playWhenReady: true });
+  Object.assign(h.native, { currentIndex: 451, playing: true, playWhenReady: true });
+  h.render(); h.render(); h.render().toggle();
+  h.native.playing = false; h.native.playWhenReady = false;
+  const playCount = h.calls.filter(call => call[0] === 'play').length;
+  h.render().next();
+  assert.equal(h.native.currentIndex, 0);
+  assert.equal(h.calls.filter(call => call[0] === 'play').length, playCount);
+  assert.equal(h.render().playbackRequested, false);
+});
+
+test('after turning shuffle off, the next cycle starts at the actual playlist top', () => {
+  const h = harness(); h.render().play(h.playlist, 2, true);
+  Object.assign(h.status, { currentIndex: 0, sourceUri: 'https://example.test/2.m4a', isLoaded: true, isBuffering: false, playing: true, playWhenReady: true });
+  Object.assign(h.native, { currentIndex: 0, playing: true, playWhenReady: true });
+  h.render(); h.render(); h.render().toggleShuffle();
+  assert.equal(h.render().queue[0].id, '2', 'Turning shuffle off keeps the playing item in place');
+  h.render().select(451);
+  Object.assign(h.status, { currentIndex: 451, sourceUri: 'https://example.test/451.m4a' });
+  h.render(); h.render(); h.render().next();
+  assert.equal(h.render().track.id, '0', 'The next unshuffled cycle starts at the first playlist row');
+  assert.deepEqual(h.render().queue.map(t => t.id), h.playlist.tracks.map(t => t.id));
 });
 
 test('a late status from a different queue cannot release a pending selection', () => {

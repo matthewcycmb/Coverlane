@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.songify.prototype",
+      "sha256_cert_fingerprints": [
+        "39:E5:7D:4D:6A:67:12:45:D7:E6:3F:5C:06:F5:E0:E3:16:F4:54:C4:9E:6B:B5:90:7A:E8:F6:F4:8D:84:46:38",
+        "3A:BF:16:89:C4:6A:4A:EA:3C:3A:56:51:C0:7C:AB:34:B3:BF:76:E5:B7:73:48:59:CD:A6:95:DA:2F:73:AA:97"
+      ]
+    }
+  }
+]

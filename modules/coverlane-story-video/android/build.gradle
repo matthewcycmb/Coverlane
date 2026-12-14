@@ -1,0 +1,16 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.coverlanestoryvideo'
+version = '1.0.0'
+android {
+  namespace 'expo.modules.coverlanestoryvideo'
+  defaultConfig { versionCode 1; versionName '1.0.0' }
+}
+dependencies {
+  // Match SDK 58 expo-audio and expo-video; do not pull a second Media3 version.
+  implementation 'androidx.media3:media3-transformer:1.9.1'
+  implementation 'androidx.media3:media3-effect:1.9.1'
+}

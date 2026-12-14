@@ -7,7 +7,7 @@ export function playlistHandler(load = fetchCatalog) {
     const username = req.query?.username || url.searchParams.get('username') || url.pathname.match(/^\/playlist\/artist\/([^/]+)\/?$/)?.[1];
     try {
       if (typeof username !== 'string' || !/^[a-zA-Z0-9._]{1,30}$/.test(username)) throw Object.assign(new Error(), { status: 404 });
-      const catalog = await load('/api/web-library');
+      const catalog = await load(`/api/web-library?username=${encodeURIComponent(username)}`);
       if (!catalog.playlists.some((p) => p.username === username && p.tracks.length)) throw Object.assign(new Error(), { status: 404 });
       res.statusCode = 200;
       res.end(await renderPlayer({ catalog, pathname: `/playlist/artist/${username}` }));

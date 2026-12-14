@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { homeHandler } from "../api/home.js";
 import { webCatalog } from "../lib/player.mjs";
 
-const catalog = { playlists: [{ username: "alice", name: "Alice", avatar: "/assets/coverlane-mark.png", creatorPlaylists: [], tracks: [{ id: "one", title: "Fresh cover", artwork: "/assets/coverlane-mark.png", duration: 30, likeCount: 2000 }] }] };
+const catalog = { playlists: [{ username: "alice", name: "Alice", avatar: "/assets/coverlane-mark-v2.png", creatorPlaylists: [], tracks: [{ id: "one", title: "Fresh cover", artwork: "/assets/coverlane-mark-v2.png", duration: 30, likeCount: 2000 }] }] };
 let server: Server, origin: string;
 let release: () => void, fail: boolean, catalogReads: number;
 let ready: Promise<void>;
@@ -13,7 +13,7 @@ test.beforeAll(async () => {
   const home = homeHandler(async () => { await ready; if (fail) throw new Error("Database unavailable"); return catalog; });
   server = createServer(async (req, res) => {
     if (req.url === "/") return home(req, res);
-    if (req.url === "/api/catalog") {
+    if (req.url?.split('?')[0] === "/api/catalog") {
       catalogReads++;
       res.setHeader("Content-Type", "application/json");
       return res.end(JSON.stringify(webCatalog(catalog)));

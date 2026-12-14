@@ -4,9 +4,13 @@ import legal from "../legal.config.json" with { type: "json" };
 const profilePath = "/artist/_aaibelll__/";
 const pages = [
   ["privacy", "Privacy Policy"],
+  ["cookies", "Cookies & Storage"],
   ["terms", "Terms of Service"],
   ["copyright", "Copyright Policy"],
 ];
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('coverlane-analytics-opt-out', '1'));
+});
 
 test("legal pages render confirmed details, complete content, and working section links", async ({
   page,
@@ -28,7 +32,7 @@ test("legal pages render confirmed details, complete content, and working sectio
     );
     await expect(page.locator("time")).toHaveAttribute(
       "datetime",
-      legal.effectiveDate,
+      ['privacy', 'cookies'].includes(slug) ? legal.privacyEffectiveDate : legal.effectiveDate,
     );
     expect(await page.locator("body").innerText()).not.toContain("{{");
     await expect(page.locator("body")).toHaveCSS(

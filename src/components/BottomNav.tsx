@@ -1,5 +1,5 @@
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
-import { router, usePathname, Tabs } from 'expo-router';
+import { usePathname, Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName, useTheme, useThemeStyles, type ThemeColors } from './ui';
 import type { ComponentProps } from 'react';
@@ -20,13 +20,6 @@ export function BottomNav({ state, descriptors, navigateToTab }: TabBarProps) {
       const label = descriptors[route.key].options.title || route.name;
       return <Pressable key={route.key} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }} onPress={() => {
         Keyboard.dismiss();
-        if (route.name === '(home)' || route.name === '(library)') {
-          const destination = route.name === '(home)' ? '/(tabs)/(home)' : '/(tabs)/(library)/library';
-          const root = route.name === '(home)' ? '/' : '/library';
-          if (!active) { navigateToTab(route.key); requestAnimationFrame(() => router.dismissTo(destination)); }
-          else if (path !== root) router.dismissTo(destination);
-          return;
-        }
         if (!active) navigateToTab(route.key);
       }} style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.7 : 1 }]}>
         <Icon name={icons[route.name]?.[active ? 1 : 0] || 'ellipse'} size={27} color={active ? colors.text : colors.muted} />

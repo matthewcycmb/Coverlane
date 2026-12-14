@@ -27,6 +27,7 @@ const duration = value => `${Math.floor(value / 60)}:${String(Math.floor(value %
 const legalPages = [
   { slug: 'support', label: 'Support', title: 'Coverlane Support', description: 'Help with playback, playlists, your profile, and reporting a problem.' },
   { slug: 'privacy', label: 'Privacy', title: 'Privacy Policy', description: 'What Coverlane uses, where your information stays, and the choices you have.' },
+  { slug: 'cookies', label: 'Cookies', title: 'Cookies & Storage', description: 'Essential storage, optional analytics, and how to change your choices.' },
   { slug: 'terms', label: 'Terms', title: 'Terms of Service', description: 'The conditions for using Coverlane and how creator permissions work.' },
   { slug: 'copyright', label: 'Copyright', title: 'Copyright Policy', description: 'Creator opt-in, music rights, and how to report a concern or request a review.' },
 ];
@@ -55,14 +56,15 @@ const legalDocuments = await Promise.all(legalPages.map(async page => {
   const headings = [...content.matchAll(/<section id="([a-z-]+)"><h2>([^<]+)<\/h2>/g)];
   const toc = headings.map(([, id, title]) => `<a href="#${id}">${escape(title)}</a>`).join('');
   const route = `/${page.slug}/`;
+  const policyDate = ['privacy', 'cookies'].includes(page.slug) ? (legal.privacyEffectiveDate || legal.effectiveDate) : legal.effectiveDate;
   const html = await render('legal.html', route, {
     SITE_META: metadata(route, null), LEGAL_TITLE: page.title, LEGAL_DESCRIPTION: page.description,
     // Policies stay accessible through the footer, but aren't brand-search landing pages.
     LEGAL_ROBOTS: page.slug === 'support' ? INDEX_ROBOTS : PRIVATE_ROBOTS,
-    LEGAL_DATE: legal.effectiveDate, LEGAL_DATE_LABEL: new Date(`${legal.effectiveDate}T12:00:00Z`).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }),
+    LEGAL_DATE: policyDate, LEGAL_DATE_LABEL: new Date(`${policyDate}T12:00:00Z`).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }),
     LEGAL_NAV: legalPages.map(item => `<a href="/${item.slug}/"${item.slug === page.slug ? ' aria-current="page"' : ''}>${item.label}</a>`).join(''),
     LEGAL_TOC: toc, LEGAL_CONTENT: content,
-    LEGAL_SCRIPTS: (page.slug === 'copyright' ? `<script id="legal-config" type="application/json">${data({ email: legal.contactEmail, catalogUrl: apiOrigin })}</script><script src="/legal.js" defer></script>` : '') + (page.slug === 'privacy' ? '<script src="/analytics-choice.js" defer></script>' : '') + (analyticsToken ? '<script src="/analytics.js" defer></script>' : ''),
+    LEGAL_SCRIPTS: (page.slug === 'copyright' ? `<script id="legal-config" type="application/json">${data({ email: legal.contactEmail, catalogUrl: apiOrigin })}</script><script src="/legal.js" defer></script>` : '') + '<link rel="stylesheet" href="/privacy-controls.css"><script src="/privacy-controls.js" defer></script>',
   });
   return { route, html };
 }));
@@ -75,7 +77,8 @@ for (const { route, html } of legalDocuments) {
   await writeFile(path.join(output, route, 'index.html'), html);
 }
 await cp(path.join(root, 'assets'), path.join(output, 'assets'), { recursive: true });
-for (const file of ['app.js', 'styles.css', 'fonts.css', 'focus.js', 'landing.js', 'landing.css', 'legal.css', 'legal.js', 'analytics-choice.js']) await cp(path.join(root, file), path.join(output, file));
+await cp(path.join(root, 'public/.well-known'), path.join(output, '.well-known'), { recursive: true });
+for (const file of ['app.js', 'styles.css', 'fonts.css', 'focus.js', 'landing.js', 'landing.css', 'legal.css', 'legal.js']) await cp(path.join(root, file), path.join(output, file));
 await writeFile(path.join(output, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /api/\n${origin ? `Sitemap: ${origin.origin}/sitemap.xml\n` : ''}`);
 const indexNow = JSON.parse(await readFile(path.join(root, 'indexnow.config.json'), 'utf8'));
 if (!/^[a-f0-9]{32}$/.test(indexNow.key)) throw new Error('Invalid IndexNow verification configuration.');
@@ -87,3 +90,4 @@ if (config.appStoreLinkIsPlaceholder) console.log('App Store links and the nativ
 // WebKit can postpone async module execution until EOF, delaying interactivity.
 await build({entryPoints:[path.join(root,'src/main.tsx')],bundle:true,external:['/assets/*'],format:'iife',target:['es2022','safari16'],jsx:'automatic',minify:true,outfile:path.join(output,'player.js'),define:{'process.env.NODE_ENV':'"production"','__COVERLANE_ANALYTICS_ENABLED__':JSON.stringify(!!analyticsToken)},metafile:true}).then(async result=>writeFile(path.join(root,'.bundle-meta.json'),JSON.stringify(result.metafile)));
 await build({entryPoints:[path.join(root,'src/analytics-entry.ts')],bundle:true,format:'iife',target:['es2022','safari16'],minify:true,outfile:path.join(output,'analytics.js'),define:{'process.env.NODE_ENV':'"production"','__COVERLANE_POSTHOG_TOKEN__':JSON.stringify(analyticsToken),'__COVERLANE_POSTHOG_HOST__':JSON.stringify(analyticsHost)}});
+await build({entryPoints:[path.join(root,'src/privacy-entry.ts')],bundle:true,format:'iife',target:['es2022','safari16'],minify:true,outfile:path.join(output,'privacy-controls.js'),define:{'__COVERLANE_ANALYTICS_ENABLED__':JSON.stringify(!!analyticsToken)}});

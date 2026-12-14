@@ -4,6 +4,7 @@ import { AppState, Platform } from 'react-native';
 import { supabase } from './auth-client';
 import { localStorage } from './storage';
 import { authStorage } from './auth-storage';
+import { unregisterCoverNotifications } from './cover-notifications';
 
 export type OnboardingProgress = { playlist_draft?: { name?: string; tracks?: string[] }; first_playlist_id?: string | null; birthday: string | null; gender: string | null; marketing: boolean; terms_version: string | null; artists: string[]; sounds: string[]; notification_status: string; step: string; completed_at: string | null };
 type AuthState = { session: Session | null; user: User | null; ready: boolean; progress: OnboardingProgress | null; progressLoading: boolean; error: string; recovery: boolean; setRecovery: (value: boolean) => void; reloadProgress: () => Promise<void>; saveProgress: (fields: Partial<OnboardingProgress>) => Promise<void>; finish: (details: object) => Promise<string | null>; signOut: () => Promise<void> };
@@ -111,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await reloadProgress(); return (data?.playlistId || null) as string | null;
   };
   const signOut = async () => {
+    if (session?.user.id) await Promise.race([unregisterCoverNotifications(session.user.id).catch(() => {}), new Promise(resolve => setTimeout(resolve, 2000))]);
     // Never let a network outage prevent a local logout. A successful online
     // sign-out also revokes this device's refresh token on the auth server.
     const { error } = await supabase.auth.signOut({ scope: 'local' });

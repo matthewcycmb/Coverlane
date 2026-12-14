@@ -25,10 +25,15 @@ export type Creator = {
   followers?: string;
   tiktokFollowers?: number;
   monthlyListeners: number;
+  discoveryEngagement?: number;
   tracks: Track[];
   creatorPlaylists: { id: string; name: string; trackIds: string[]; description?: string; cover?: string | null }[];
 };
 export type Catalog = {
+  /** A creator landing page contains only this creator until discovery is opened. */
+  scope?: string;
+  /** Discovery songs from every creator; full profiles and Search load on demand. */
+  view?: 'home';
   playlists: Creator[];
   artwork?: { expiresAt: number; urls: Record<string, string> };
 };
@@ -55,6 +60,8 @@ export type Boot = {
     supabaseKey: string;
     apiOrigin: string;
     siteUrl: string;
+    appStoreUrl?: string;
+    installUrl?: string;
   };
   error?: string;
 };

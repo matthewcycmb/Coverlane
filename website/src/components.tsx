@@ -52,7 +52,7 @@ export function Art({
       ? file
       : file
         ? `${boot.config.apiOrigin}/media/${encodeURIComponent(file)}`
-        : "/assets/coverlane-mark.png";
+        : "/assets/coverlane-mark-v2.png";
   const [mountedAt] = useState(() => Date.now());
   const prepared =
     file && catalog.artwork && catalog.artwork.expiresAt > mountedAt + 10000
@@ -71,9 +71,9 @@ export function Art({
         if (failed !== file && prepared) {
           setFailed(file || null);
         } else if (
-          e.currentTarget.getAttribute("src") !== "/assets/coverlane-mark.png"
+          e.currentTarget.getAttribute("src") !== "/assets/coverlane-mark-v2.png"
         ) {
-          e.currentTarget.src = "/assets/coverlane-mark.png";
+          e.currentTarget.src = "/assets/coverlane-mark-v2.png";
         }
       }}
     />

@@ -8,6 +8,7 @@ import { useAuth } from './auth';
 import { supabase } from './auth-client';
 import { collectionSync, type CollectionChange } from './collection-sync';
 import { photoBytes, validCoverArt, type CoverArt } from './playlist-cover';
+import { useI18n } from './i18n';
 
 export type TrackRef = { username: string; trackId: string };
 export const LIKED_SONGS_ID = 'liked-songs';
@@ -44,6 +45,7 @@ type Context = Saved & {
 const CollectionContext = createContext<Context | null>(null);
 const unique = (tracks: TrackRef[]) => [...new Map(tracks.map(t => [trackKey(t), t])).values()];
 export function CollectionsProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const { user, progress } = useAuth();
   const key = `${storageKey}.${user?.id || 'signed-out'}`;
   const [saved, setSaved] = useState(() => read(key, user?.id || id()));
@@ -83,11 +85,11 @@ export function CollectionsProvider({ children }: { children: ReactNode }) {
     return () => { active = false; sync.stop(); worker.current = null; clearInterval(timer); app.remove(); };
   }, [user, progress?.completed_at]);
   const create = useCallback((name: string, tracks: TrackRef[] = []) => {
-    const collection: Collection = { id: id(), name: name.trim().slice(0, 100) || 'My playlist', tracks: unique(tracks), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    const collection: Collection = { id: id(), name: name.trim().slice(0, 100) || t('My playlist'), tracks: unique(tracks), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     setSaved(s => ({ ...s, playlists: [...s.playlists.filter(p => p.id === LIKED_SONGS_ID), collection, ...s.playlists.filter(p => p.id !== LIKED_SONGS_ID)] }));
     revision.current++; worker.current?.enqueue({ kind: 'create', id: collection.id, name: collection.name, tracks: collection.tracks.map(t => `${t.username}/${t.trackId}`) });
     return collection.id;
-  }, []);
+  }, [t]);
   const update = (id: string, change: (collection: Collection) => Partial<Collection>) => setSaved(s => ({ ...s, playlists: s.playlists.map(p => p.id === id ? { ...p, ...change(p), updatedAt: new Date().toISOString() } : p) }));
   const owned = async (playlistId: string) => {
     if (!user || playlistId === LIKED_SONGS_ID || !current.current.playlists.some(p => p.id === playlistId)) throw new Error('This playlist cannot be edited.');

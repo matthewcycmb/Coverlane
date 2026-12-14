@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const root = fileURLToPath(new URL('..', import.meta.url));
 export const apiOrigin = process.env.SONGIFY_WEBSITE_API || 'https://ouofneypzbgrshoeaofx.supabase.co/functions/v1/songify';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const media = value => !value ? '/assets/coverlane.png' : value.startsWith('assets/') ? '/' + value : `${apiOrigin}/media/${encodeURIComponent(value)}`;
+const media = value => !value ? '/assets/coverlane-v2.png' : value.startsWith('assets/') ? '/' + value : `${apiOrigin}/media/${encodeURIComponent(value)}`;
 export function normalizeProfile(p) {
   return { ...p, displayName: p.name || p.displayName || p.username, avatar: media(p.avatar), banner: p.banner ? media(p.banner) : null, instagramUrl: `https://www.instagram.com/${p.username}/`, websiteUrl: /^https?:\/\//.test(p.externalUrl || p.websiteUrl || '') ? p.externalUrl || p.websiteUrl : `https://www.instagram.com/${p.username}/`, monthlyListeners: p.monthlyListeners || 0, followers: p.followers || '—', tracks: (p.tracks || []).map(t => ({ ...t, artwork: media(t.artwork) })) };
 }
@@ -19,7 +19,11 @@ function creatorPlaylists(profile, config) {
 export async function fetchCatalog(route, { request = fetch, pause = delay } = {}) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const r = await request(apiOrigin + route, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+      // Catalog reads make several database round trips. Run beside the Oregon
+      // database, not beside a potentially distant Vercel instance. A retry uses
+      // automatic placement so an outage in this region can still recover.
+      const r = await request(apiOrigin + route, { cache: 'no-store', signal: AbortSignal.timeout(12000),
+        headers: attempt === 0 ? { 'x-region': process.env.SONGIFY_WEBSITE_REGION || 'us-west-2' } : {} });
       if (!r.ok) throw Object.assign(new Error(r.status === 404 ? 'This creator is no longer available.' : 'The catalog is temporarily unavailable.'),
         { status: r.status === 404 ? 404 : 503, retryable: r.status === 408 || r.status === 429 || r.status >= 500 });
       return await r.json();
@@ -52,6 +56,7 @@ const duration = value => `${Math.floor(value / 60)}:${String(Math.floor(value %
 const legalPages = [
   { slug: 'support', label: 'Support', title: 'Coverlane Support', description: 'Help with playback, playlists, your profile, and reporting a problem.' },
   { slug: 'privacy', label: 'Privacy', title: 'Privacy Policy', description: 'What Coverlane uses, where your information stays, and the choices you have.' },
+  { slug: 'cookies', label: 'Cookies', title: 'Cookies & Storage', description: 'Essential storage, optional analytics, and how to change your choices.' },
   { slug: 'terms', label: 'Terms', title: 'Terms of Service', description: 'The conditions for using Coverlane and how creator permissions work.' },
   { slug: 'copyright', label: 'Copyright', title: 'Copyright Policy', description: 'Creator opt-in, music rights, and how to report a concern or request a review.' },
 ];

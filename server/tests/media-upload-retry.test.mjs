@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createSyncClient, uploadProcessed } from '../cloud-sync-worker.mjs';
+import { retainVideo, run } from '../media.mjs';
 
 async function fixture(t) {
   const directory=await mkdtemp(path.join(tmpdir(),'coverlane-upload-test-'));
@@ -35,6 +36,31 @@ test('temporary storage failures replay identical bytes and finish all three ass
   assert.equal(calls.at(-1).bytes,'artwork-bytes');
 });
 
+test('converted VP9 video uploads under the backend asset name without changing its encoded bytes',async t=>{
+  const [track,directory,uploads]=await fixture(t);
+  const source=path.join(directory,'source.mp4');
+  await run('ffmpeg',['-v','error','-y','-f','lavfi','-i','testsrc2=s=160x96:r=24:d=0.25','-c:v','libvpx-vp9','-deadline','realtime','-cpu-used','8',source]);
+  await rm(path.join(directory,track.video));
+  track.video=await retainVideo({artist:{username:'artist'},code:'reel'},directory,undefined,source);
+  assert.notEqual(track.video,uploads.video.file,'Conversion retains its versioned local name');
+  const converted=await readFile(path.join(directory,track.video)),uploaded=[];
+  await uploadProcessed(track,directory,uploads,{fetcher:async(url,options)=>{
+    uploaded.push({file:path.basename(url.pathname),bytes:options.body});
+    return new Response('',{status:200});
+  }});
+  assert.deepEqual(uploaded.map(item=>item.file),Object.values(uploads).map(upload=>upload.file));
+  assert.deepEqual(uploaded.find(item=>item.file===uploads.video.file).bytes,converted);
+  assert.equal(track.video,uploads.video.file,'Publication metadata uses the reserved asset name');
+  const {streams}=JSON.parse(await run('ffprobe',['-v','error','-show_entries','stream=codec_type,codec_name','-of','json',path.join(directory,track.video)]));
+  assert.deepEqual(streams,[{codec_name:'h264',codec_type:'video'}]);
+
+  track.video='another-creator-reel-playback-v2.mp4';
+  await assert.rejects(uploadProcessed(track,directory,uploads,{fetcher:async url=>{
+    assert.ok(url.pathname.endsWith('.m4a'),'An unrelated video must never upload');
+    return new Response('',{status:200});
+  }}),/Processed media is incomplete/);
+});
+
 test('persistent server errors stop after three attempts and never advance to the next asset',async t=>{
   const args=await fixture(t);let calls=0;
   await assert.rejects(uploadProcessed(...args,{sleep:async()=>{},fetcher:async()=>{calls++;return new Response('',{status:503});}}),/503/);
@@ -60,6 +86,19 @@ test('upload preparation recovers temporary gateway and connection errors',async
   }});
   assert.deepEqual(await rpc('upload',{code:'reel'}),{audio:{file:'artist-reel.m4a'}});
   assert.equal(calls,3);assert.deepEqual(waits,[1000,2000]);
+});
+
+test('saved titles cut mid-emoji can reach the database without rewriting source evidence',async()=>{
+  const reel={code:'Reel_1000',title:'a'.repeat(99)+'\ud83d',caption:'A complete emoji stays intact 🎸'};
+  let sent;
+  const rpc=createSyncClient({url:'https://test.supabase.co/functions/v1/creator-sync',token:'test',fetcher:async(_url,options)=>{
+    sent=JSON.parse(options.body);return Response.json({observed:1});
+  }});
+  await rpc('observe',{reels:[reel]});
+  assert.equal(sent.reels[0].title,'a'.repeat(99));
+  assert.equal(sent.reels[0].title.isWellFormed(),true);
+  assert.equal(sent.reels[0].caption,reel.caption);
+  assert.equal(reel.title,'a'.repeat(99)+'\ud83d','The saved source object must remain unchanged');
 });
 
 test('ambiguous publication and lease claims are never automatically replayed',async()=>{

@@ -25,7 +25,7 @@ export function usePageMetadata(catalog: Catalog, route: string) {
     meta("name", "twitter:description", page.description);
     const image = page.artist?.avatar
       ? `${boot.config.apiOrigin}/media/${encodeURIComponent(page.artist.avatar)}`
-      : `${boot.config.siteUrl}/assets/coverlane.png`;
+      : `${boot.config.siteUrl}/assets/coverlane-v2.png`;
     const alt = page.artist ? `${page.artist.name} on Coverlane` : "Coverlane — music covers and creators";
     meta("property", "og:image", image);
     meta("property", "og:image:alt", alt);

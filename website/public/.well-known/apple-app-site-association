@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [{
+      "appIDs": ["JBTFJ7JD4R.com.songify.prototype"],
+      "components": [
+        { "#": "web", "exclude": true },
+        { "/": "/artist/*" },
+        { "/": "/playlist/artist/*" },
+        { "/": "/shared/*" },
+        { "/": "/open" },
+        { "/": "/open/" }
+      ]
+    }]
+  }
+}

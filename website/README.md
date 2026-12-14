@@ -112,7 +112,7 @@ Public Home/discovery, artist, creator-playlist, and Best of playlist pages incl
 
 The live sitemap includes only public canonical routes. Successful sitemap responses have a five-minute CDN lifetime with background revalidation; failures remain uncached 503 responses. Artist pages and stream authorization still read the current catalog. `robots.txt` advertises the sitemap and excludes API URLs while allowing public pages and frontend assets.
 
-Google Search Console ownership for `coverlane.app` is verified through an additive Vercel DNS TXT record. Keep that record. Google has successfully read the sitemap and the homepage indexing request has been accepted. Search Console reports, indexing and rankings are asynchronous; a Lighthouse SEO score is only a technical checklist. Google consent-screen branding review remains a separate step.
+Google Search Console ownership for `coverlane.app` is verified through an additive Vercel DNS TXT record. Keep that record. Google has successfully read the sitemap and the homepage indexing request has been accepted. Search Console reports, indexing and rankings are asynchronous; a Lighthouse SEO score is only a technical checklist. Google consent-screen branding was verified and published on December 7, 2026; see [the branding record](../docs/google-signin-branding.md).
 
 IndexNow verification is configured in `indexnow.config.json`; the build publishes its required ownership file. After publishing meaningful public-page changes, run:
 

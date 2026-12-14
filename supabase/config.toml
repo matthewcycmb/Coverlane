@@ -406,3 +406,6 @@ verify_jwt = false
 
 [functions.creator-console]
 verify_jwt = false
+
+[functions.cover-upload]
+verify_jwt = false

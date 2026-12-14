@@ -84,7 +84,9 @@ export function normalizeMedia(item, username, code) {
   if (!author) throw new Error('This Reel does not belong to the requested profile.');
   if (author.is_private) throw new Error('Only public profiles can be imported.');
   if (!item.video_versions?.length || item.has_audio === false) throw new Error('This Reel has no downloadable audio.');
-  const video = [...item.video_versions].sort((a, b) => (a.width ?? 9999) - (b.width ?? 9999))[0];
+  // The retained stream also supplies full-screen covers and Story exports.
+  // Picking the smallest variant permanently discards that detail at import.
+  const video = [...item.video_versions].sort((a, b) => (Number(b.width) || 0) - (Number(a.width) || 0) || (Number(b.height) || 0) - (Number(a.height) || 0))[0];
   return {
     code, title: trackTitle(item.caption?.text, code), caption: String(item.caption?.text ?? '').slice(0, 4000),
     likeCount: normalizeLikeCount(item.like_count, item.like_and_view_counts_disabled),

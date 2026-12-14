@@ -2,12 +2,69 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { homeHandler } from '../../website/api/home.js';
+import { artistHandler } from '../../website/api/artist.js';
+import { playlistHandler } from '../../website/api/playlist.js';
 import { createHandler } from '../../supabase/functions/songify/handler.mjs';
+
+test('creator landing pages never wait for or serialize the unrelated catalog', async () => {
+  const creator = { username: 'alice', name: 'Alice', avatar: 'alice.jpg', tracks: [{ id: 'one', title: 'Fresh song', duration: 30, likeCount: 2000 }], creatorPlaylists: [] };
+  for (const [factory, path] of [[artistHandler, '/artist/alice/'], [playlistHandler, '/playlist/artist/alice/']]) {
+    const reads = [];
+    const handler = factory(async route => {
+      reads.push(route);
+      // An unavailable global catalog must not hold a valid creator page hostage.
+      if (route !== '/api/web-library?username=alice') throw new Error('Global catalog is unavailable');
+      return { scope: 'alice', playlists: [creator] };
+    });
+    const response = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, end(body) { this.body = body; } };
+    await handler({ url: path }, response);
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(reads, ['/api/web-library?username=alice']);
+    const boot = JSON.parse(response.body.match(/id="web-player-data">(.*?)<\/script>/s)[1]);
+    assert.equal(boot.catalog.scope, 'alice', 'The browser must know this is not the full discovery catalog');
+    assert.deepEqual(boot.catalog.playlists.map(p => p.username), ['alice']);
+    assert.equal(response.headers['Cache-Control'], 'no-store');
+    assert.match(response.body, /Fresh song/);
+  }
+});
+
+test('scoped web catalog reads only the requested public creator and refreshes edits and removals', async () => {
+  let creator = { username: 'alice', name: 'Alice', avatar: 'alice.jpg', tracks: [
+    { id: 'public', title: 'Public song', artwork: 'public.jpg', audio: 'public.m4a', duration: 30, likeCount: 2000, publication: { status: 'published' } },
+    { id: 'private', title: 'Private song', artwork: 'private.jpg', audio: 'private.m4a', duration: 30, likeCount: 2000, publication: { status: 'withdrawn' } },
+  ] };
+  const reads = [], signed = [];
+  const handler = createHandler({ rpc: async (action, actor) => {
+    reads.push([action, actor]);
+    if (action !== 'catalog' || actor !== 'alice') throw new Error('Global catalog is unavailable');
+    return creator ? [creator] : [];
+  }, storage: { signMany: async files => { signed.push(...files); return Object.fromEntries(files.map(f => [f, `https://storage.test/${f}`])); } } });
+  const get = query => handler(new Request(`https://example.test/functions/v1/songify/api/web-library?username=${query}`));
+  let response = await get('alice');
+  assert.equal(response.status, 200);
+  let data = await response.json();
+  assert.equal(data.scope, 'alice');
+  assert.deepEqual(data.playlists[0].tracks.map(t => t.id), ['public']);
+  assert.deepEqual(signed.sort(), ['alice.jpg', 'public.jpg']);
+  assert.doesNotMatch(JSON.stringify(data), /private|\.m4a|publication/);
+  creator = { ...creator, overrides: { name: 'New name' } };
+  data = await (await get('alice')).json();
+  assert.equal(data.playlists[0].name, 'New name');
+  creator.reviewOnly = true;
+  assert.equal((await get('alice')).status, 404);
+  creator = null;
+  assert.equal((await get('alice')).status, 404);
+  const beforeInvalid = reads.length;
+  assert.equal((await get('')).status, 404);
+  assert.equal((await get('../private')).status, 404);
+  assert.equal(reads.length, beforeInvalid, 'Invalid profile links must not fall back to an expensive global read');
+});
 
 test('home sends a usable document before the catalog resolves, then includes fresh crawlable songs', async () => {
   let release;
   const catalogReady = new Promise(resolve => { release = resolve; });
-  const home = homeHandler(async () => {
+  const home = homeHandler(async route => {
+    assert.equal(route, '/api/web-library?view=home', 'Home must not wait for every song in the search catalog');
     await catalogReady;
     return { playlists: [{ username: 'alice', name: 'Alice', tracks: [{ id: 'one', title: 'Fresh song', duration: 30, likeCount: 2000 }], creatorPlaylists: [] }] };
   });
@@ -29,7 +86,7 @@ test('home sends a usable document before the catalog resolves, then includes fr
     assert.equal(website?.name, 'Coverlane', 'Brand identity must not wait for the catalog');
     assert.equal(website?.url, 'https://coverlane.app/');
     const logo = identity['@graph'].find(node => node['@type'] === 'Organization').logo;
-    assert.equal(logo.url, 'https://coverlane.app/assets/coverlane-mark.png');
+    assert.equal(logo.url, 'https://coverlane.app/assets/coverlane-mark-v2.png');
     assert.equal(logo.width, logo.height);
     release();
     let html = prefix;
@@ -46,6 +103,25 @@ test('home sends a usable document before the catalog resolves, then includes fr
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+test('home includes every public creator but only the discovery songs, with fresh publication checks', async () => {
+  const tracks = Array.from({ length: 40 }, (_, i) => ({ id: String(i), title: `Song ${i}`, artwork: `${i}.jpg`, duration: 30, likeCount: 2000 + i, publication: { status: 'published' } }));
+  const profile = { username: 'alice', name: 'Alice', tracks, creatorPlaylists: [] };
+  const profiles = [profile, { ...profile, username: 'bob' }, { ...profile, username: 'private', reviewOnly: true }];
+  const handler = createHandler({ rpc: async () => profiles, storage: {} });
+  const get = () => handler(new Request('https://example.test/api/web-library?view=home'));
+  let data = await (await get()).json();
+  assert.equal(data.view, 'home');
+  assert.deepEqual(data.playlists.map(p => p.username), ['alice', 'bob']);
+  assert.deepEqual(data.playlists[0].tracks.map(t => t.id), tracks.slice(-15).reverse().map(t => t.id));
+  assert.equal(data.playlists[0].discoveryEngagement, tracks.reduce((n, t) => n + t.likeCount, 0), 'Popular artist order must still use the complete public catalog');
+  tracks[39].publication.status = 'withdrawn';
+  data = await (await get()).json();
+  assert.ok(data.playlists.every(p => p.tracks.every(t => t.id !== '39')));
+  assert.doesNotMatch(JSON.stringify(data), /publication|private/);
+  const full = await (await handler(new Request('https://example.test/api/web-library?username=alice'))).json();
+  assert.equal(full.playlists[0].tracks.length, 39, 'Opening a creator must still return every public song');
 });
 
 test('web catalog signs only initial artwork, excludes media streams, and honors removals', async () => {

@@ -4,5 +4,5 @@ export default async function handler(req, res) {
   res.statusCode = 200;
   const url = new URL(req.url, "https://coverlane.app");
   const pathname = req.query?.path || url.searchParams.get("path") || url.pathname;
-  res.end(await renderPlayer({ pathname }));
+  res.end(await renderPlayer({ pathname, search: url.search }));
 }
